@@ -12,3 +12,8 @@ coverage/
 graphify-out/.graphify_python
 graphify-out/.graphify_root
 graphify-out/cache/hook_sessions/
+
+# Obsidian: config local de cada usuario (la bóveda en docs/ sí se versiona)
+docs/.obsidian/workspace*.json
+docs/.obsidian/cache
+docs/.trash/
