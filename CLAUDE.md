@@ -6,6 +6,7 @@ Estas son decisiones que el usuario (Gabriel) ya tomó. No volver a preguntarlas
 
 - **URL pública de la app en Render**: https://proyecto-costo-colores.onrender.com — plan gratuito, así que si no tuvo tráfico en ~15 min se "duerme" y el primer acceso tarda unos segundos en cargar (cold start); es esperado, no un bug.
 - **Nunca hacer `git push` sin confirmación explícita del usuario.** Cada push dispara un redeploy automático en Render. Trabajar primero en el sandbox; recién pushear cuando el usuario lo pida con algo como "pushealo".
+  - **Excepción — cambios solo en `docs/`** (decisión del usuario, 2026-11-30): si los commits a subir tocan **únicamente** archivos dentro de `docs/` (la bóveda de Obsidian), pushear, abrir el PR a `main` y mergearlo sin preguntar, y avisar después. Si un mismo push incluye cualquier archivo fuera de `docs/` (código, `CLAUDE.md`, `.gitignore`, etc.), vuelve a regir la regla general: pedir confirmación.
 - Este sandbox **no tiene acceso a `onrender.com`** (bloqueado por política de red). No se puede verificar nada directamente en Render; el usuario manda screenshots y yo doy instrucciones exactas de click a click, o opero la herramienta yo mismo vía Playwright contra el sandbox cuando el usuario lo pide.
 - Los servidores de desarrollo del sandbox (Postgres, backend, Vite) se caen seguido (reinicios del contenedor). Reiniciar en este orden: `service postgresql start` → verificar con `psql -d calculadora -c "SELECT 1;"` → `nohup npx tsx src/index.ts &` (desde `server/`) → `nohup npx vite --port 5173 &` (desde `client/`). Si el contenedor es nuevo (otro mes), el rol `calc_app` y la base `calculadora` locales no existen — crearlos (`CREATE ROLE calc_app WITH LOGIN PASSWORD 'devpass';` y `CREATE DATABASE calculadora OWNER calc_app;` como superusuario `postgres`), escribir `server/.env` con `DATABASE_URL="postgresql://calc_app:devpass@localhost:5432/calculadora"` y `PORT=4000`, y correr `npx prisma migrate deploy` + `npm run seed`.
 
@@ -63,6 +64,20 @@ Reglas ya confirmadas, válidas para toda fusión futura de variantes equivalent
 
 - El flujo de cálculo busca por **Producto (marca)** y **Color**, nunca por base. La base a usar surge de la fórmula (Base→Parte B vía el maestro de costos), no se elige a mano.
 - Por diseño, `Product.name`/`Product.code` se crean siempre desde el campo de marca del archivo de fórmula (`Linhas:`), nunca desde el código de una base — verificado en `server/src/services/ImportService.ts` (`importOneFormula`). La lista de Productos nunca debería mostrar una base como si fuera una marca; si eso aparece, es un dato de origen mal cargado a corregir puntualmente, no un problema de arquitectura.
+
+## Bóveda de Obsidian en `docs/` (2026-11-30)
+
+- `docs/` es una bóveda de Obsidian versionada en el repo: el usuario la abre en Obsidian en su computadora ("Abrir carpeta como bóveda" → `docs`) y la actualiza con `git pull`.
+- Estructura:
+  - `Inicio.md` — índice con links y el tablero de pendientes embebido.
+  - `Decisiones/` — una nota por decisión (frontmatter: `tags: [decision, <área>]`, `fecha`, `estado: vigente|reemplazada`).
+  - `Pendientes/` — una nota por pendiente (frontmatter: `tags: [pendiente]`, `estado`, `prioridad: alta|media|baja`, `creado`). Valores de `estado`, que son las columnas del kanban: `Por decidir`, `Listo para hacer`, `Hecho`.
+  - `Pendientes.base` — tablero kanban + vista lista (Obsidian Bases) de todas las notas con tag `pendiente`.
+  - `Arquitectura.canvas` — diagrama JSON Canvas de la arquitectura.
+- Usar las skills del plugin `obsidian` (`obsidian:obsidian-markdown`, `obsidian:obsidian-bases`, `obsidian:json-canvas`) para editar la bóveda: wikilinks `[[...]]` entre notas, callouts, frontmatter válido.
+- **Toda decisión nueva del usuario se registra en los dos lugares**: en este `CLAUDE.md` (reglas que Claude tiene que aplicar) y como nota en `docs/Decisiones/` (historial legible para el usuario, con fecha y motivo). Si una decisión reemplaza a otra, marcar la nota vieja `estado: reemplazada` y enlazar la nueva.
+- Pendientes que surjan en la conversación (preguntas sin responder, tareas a futuro) → nota en `docs/Pendientes/`. Cuando se resuelven, pasar a `estado: Hecho` en vez de borrar la nota.
+- Los archivos locales de Obsidian (`docs/.obsidian/workspace*.json`, caché, `.trash/`) están en `.gitignore`.
 
 ## Pendiente sin resolver
 
