@@ -1,0 +1,30 @@
+filters:
+  and:
+    - file.hasTag("pendiente")
+properties:
+  note.estado:
+    displayName: Estado
+  note.prioridad:
+    displayName: Prioridad
+views:
+  - type: kanban
+    name: "Tablero"
+    groupBy:
+      property: note.estado
+      direction: ASC
+    groupOrder:
+      - Por decidir
+      - Listo para hacer
+      - Hecho
+    order:
+      - file.name
+      - prioridad
+  - type: table
+    name: "Lista"
+    sort:
+      - property: prioridad
+        direction: ASC
+    order:
+      - file.name
+      - estado
+      - prioridad

@@ -1,0 +1,94 @@
+{
+  "nodes": [
+    {
+      "id": "a000000000000001",
+      "type": "group",
+      "x": -40,
+      "y": -60,
+      "width": 1180,
+      "height": 340,
+      "label": "Render (plan gratuito)",
+      "color": "5"
+    },
+    {
+      "id": "a000000000000002",
+      "type": "text",
+      "x": 0,
+      "y": 0,
+      "width": 300,
+      "height": 200,
+      "text": "## Cliente\nReact + Vite\nTailwind v4 (Hull & Oxide)"
+    },
+    {
+      "id": "a000000000000003",
+      "type": "text",
+      "x": 420,
+      "y": 0,
+      "width": 300,
+      "height": 200,
+      "text": "## Servidor\nExpress + Prisma\n`ImportService` (fórmulas y costos)"
+    },
+    {
+      "id": "a000000000000004",
+      "type": "text",
+      "x": 1200,
+      "y": 0,
+      "width": 300,
+      "height": 200,
+      "text": "## Supabase\nPostgres `sa-east-1`\nSession pooler :5432",
+      "color": "4"
+    },
+    {
+      "id": "a000000000000005",
+      "type": "text",
+      "x": 780,
+      "y": 0,
+      "width": 320,
+      "height": 200,
+      "text": "## Flujo de cálculo\nMarca + Color → fórmula → Base → Parte B → costo",
+      "color": "3"
+    },
+    {
+      "id": "a000000000000006",
+      "type": "file",
+      "x": 420,
+      "y": 340,
+      "width": 400,
+      "height": 260,
+      "file": "Decisiones/Base de datos en Supabase.md"
+    }
+  ],
+  "edges": [
+    {
+      "id": "b000000000000001",
+      "fromNode": "a000000000000002",
+      "fromSide": "right",
+      "toNode": "a000000000000003",
+      "toSide": "left",
+      "label": "API REST"
+    },
+    {
+      "id": "b000000000000002",
+      "fromNode": "a000000000000003",
+      "fromSide": "right",
+      "toNode": "a000000000000005",
+      "toSide": "left"
+    },
+    {
+      "id": "b000000000000003",
+      "fromNode": "a000000000000005",
+      "fromSide": "right",
+      "toNode": "a000000000000004",
+      "toSide": "left",
+      "label": "DATABASE_URL"
+    },
+    {
+      "id": "b000000000000004",
+      "fromNode": "a000000000000004",
+      "fromSide": "bottom",
+      "toNode": "a000000000000006",
+      "toSide": "right",
+      "label": "por qué"
+    }
+  ]
+}
