@@ -92,7 +92,7 @@ export function ImportCosts() {
   return (
     <div className="space-y-4 max-w-5xl">
       <div>
-        <h1 className="text-2xl font-bold text-navy">Importar Costos</h1>
+        <h1 className="text-2xl font-semibold text-navy">Importar Costos</h1>
         <p className="text-sm text-gray-dark mt-1">Cargue la planilla maestra de costos de bases, concentrados y partes B. Se detectan nuevos, actualizados y sin cambios.</p>
       </div>
 

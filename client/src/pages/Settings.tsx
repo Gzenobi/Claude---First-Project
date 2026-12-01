@@ -22,7 +22,7 @@ export function SettingsPage() {
   return (
     <div className="space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-bold text-navy">Configuración</h1>
+        <h1 className="text-2xl font-semibold text-navy">Configuración</h1>
         <p className="text-sm text-gray-dark mt-1">Parámetros generales del sistema de costeo y precios. Todos los montos se manejan en USD.</p>
       </div>
 

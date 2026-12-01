@@ -5,8 +5,8 @@ import { api, type Product, type ColorSummary, type FormulaSummary, type Pricing
 import { SearchableSelect } from "../components/SearchableSelect";
 import { money, qty, pct, roleLabel } from "../lib/format";
 
-// Secuencia de marca "Night Shift" para gráficos categóricos: texto claro -> ámbar -> verde fósforo.
-const DONUT_COLORS = ["#ECEBDD", "#FFB02E", "#7FD88A"];
+// Secuencia oficial de la paleta AkzoNobel para gráficos categóricos: Navy -> Sky -> Purple.
+const DONUT_COLORS = ["#005192", "#008BC5", "#542C97"];
 
 export function Calculate() {
   const [params, setParams] = useSearchParams();
@@ -88,7 +88,7 @@ export function Calculate() {
   return (
     <div className="space-y-6 max-w-5xl">
       <div>
-        <h1 className="text-2xl font-bold text-navy">Calcular Color</h1>
+        <h1 className="text-2xl font-semibold text-navy">Calcular Color</h1>
         <p className="text-sm text-gray-dark mt-1">Seleccione material y color para ver el costo y precio sugerido.</p>
       </div>
 
@@ -221,11 +221,11 @@ export function Calculate() {
               <div className="grid grid-cols-2 gap-3 mb-4">
                 <div className="rounded-xl bg-sky/10 p-3">
                   <div className="text-xs text-gray-dark uppercase font-semibold">Costo / L</div>
-                  <div className="text-2xl font-bold text-navy mt-1">{breakdown.costPerLiter ? `${money(breakdown.costPerLiter)}` : "—"}</div>
+                  <div className="text-2xl font-semibold text-navy mt-1">{breakdown.costPerLiter ? `${money(breakdown.costPerLiter)}` : "—"}</div>
                 </div>
                 <div className="rounded-xl bg-sky/10 p-3">
                   <div className="text-xs text-gray-dark uppercase font-semibold">Precio sugerido / L</div>
-                  <div className="text-2xl font-bold text-navy mt-1">
+                  <div className="text-2xl font-semibold text-navy mt-1">
                     {pricing?.pricing ? `${money(pricing.pricing.sellingPricePerLiter)}` : "—"}
                   </div>
                 </div>
@@ -326,7 +326,7 @@ function Row({ label, value, bold }: { label: string; value: string; bold?: bool
   return (
     <div className="flex justify-between">
       <span className="text-gray-dark">{label}</span>
-      <span className={bold ? "font-bold text-navy" : ""}>{value}</span>
+      <span className={bold ? "font-semibold text-navy" : ""}>{value}</span>
     </div>
   );
 }

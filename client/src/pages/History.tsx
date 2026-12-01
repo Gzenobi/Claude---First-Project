@@ -19,7 +19,7 @@ export function History() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-navy">Historial y Trazabilidad</h1>
+        <h1 className="text-2xl font-semibold text-navy">Historial y Trazabilidad</h1>
         <p className="text-sm text-gray-dark mt-1">
           Cada cálculo guarda un snapshot de los costos usados. Si los costos cambiaron después, compare aquí sin alterar el historial.
         </p>
@@ -74,7 +74,7 @@ export function History() {
           <div className="grid grid-cols-2 gap-6 text-sm">
             <div>
               <div className="text-xs text-gray-dark uppercase mb-1">Costo original (histórico)</div>
-              <div className="text-xl font-bold text-navy">{money(compare.original.totalCostPerSet)}</div>
+              <div className="text-xl font-semibold text-navy">{money(compare.original.totalCostPerSet)}</div>
               <div className="text-xs text-gray-dark">Costo/L: {compare.original.costPerLiter ? `${money(compare.original.costPerLiter)}` : "—"}</div>
             </div>
             <div>
@@ -83,7 +83,7 @@ export function History() {
                 <div className="badge badge-error">Incompleto: {compare.current.incompleteReason}</div>
               ) : (
                 <>
-                  <div className="text-xl font-bold text-navy">{money(compare.current.totalCostPerSet)}</div>
+                  <div className="text-xl font-semibold text-navy">{money(compare.current.totalCostPerSet)}</div>
                   <div className="text-xs text-gray-dark">Costo/L: {compare.current.costPerLiter ? `${money(compare.current.costPerLiter)}` : "—"}</div>
                 </>
               )}

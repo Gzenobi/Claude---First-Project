@@ -33,7 +33,7 @@ export function Components() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-navy">Costos de Componentes</h1>
+          <h1 className="text-2xl font-semibold text-navy">Costos de Componentes</h1>
           <p className="text-sm text-gray-dark mt-1">Maestro de bases, concentrados y partes B, con su costo vigente.</p>
         </div>
         <button className="btn-primary" onClick={() => setShowNew((s) => !s)}>

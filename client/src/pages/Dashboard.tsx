@@ -3,15 +3,6 @@ import { Link } from "react-router-dom";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { api, type DashboardData, type DashboardTimelinePoint } from "../api";
 
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="flex-1 min-w-[7rem]">
-      <div className="text-xl font-bold text-navy">{value}</div>
-      <div className="text-xs text-gray-dark mt-0.5">{label}</div>
-    </div>
-  );
-}
-
 function formatDay(day: string) {
   const [, m, d] = day.split("-");
   return `${d}/${m}`;
@@ -49,7 +40,7 @@ export function Dashboard() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-navy">Dashboard</h1>
+        <h1 className="text-2xl font-semibold text-navy">Dashboard</h1>
         <p className="text-sm text-gray-dark mt-1">Vista general de productos, colores, fórmulas y costos cargados en el sistema.</p>
       </div>
 
@@ -74,20 +65,29 @@ export function Dashboard() {
         </div>
       )}
 
-      <div className="card p-5">
-        <div className="flex flex-wrap gap-y-4">
-          <Stat label="Productos cargados" value={data.productCount} />
-          <Stat label="Productos 2K" value={data.twoKCount} />
-          <Stat label="Colores disponibles" value={data.colorCount} />
-          <Stat label="Fórmulas disponibles" value={data.formulaCount} />
-          <Stat label="Bases" value={data.baseCount} />
-          <Stat label="Concentrados" value={data.concentrateCount} />
-          <Stat
-            label="Última actualización de costos"
-            value={data.lastCostUpdate ? new Date(data.lastCostUpdate).toLocaleDateString("es-AR") : "Sin datos"}
-          />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="card p-4">
+          <div className="text-xl font-semibold text-navy font-mono tabular-nums">{data.productCount}</div>
+          <div className="text-xs text-gray-dark mt-1">Productos cargados</div>
+        </div>
+        <div className="card p-4">
+          <div className="text-xl font-semibold text-navy font-mono tabular-nums">{data.colorCount}</div>
+          <div className="text-xs text-gray-dark mt-1">Colores disponibles</div>
+        </div>
+        <div className="card p-4">
+          <div className="text-xl font-semibold text-navy font-mono tabular-nums">{data.formulaCount}</div>
+          <div className="text-xs text-gray-dark mt-1">Fórmulas disponibles</div>
+        </div>
+        <div className="card p-4">
+          <div className="text-xl font-semibold text-navy font-mono tabular-nums">
+            {data.lastCostUpdate ? new Date(data.lastCostUpdate).toLocaleDateString("es-AR") : "Sin datos"}
+          </div>
+          <div className="text-xs text-gray-dark mt-1">Última actualización de costos</div>
         </div>
       </div>
+      <p className="text-xs text-gray-dark -mt-3">
+        {data.twoKCount} productos 2K · {data.baseCount} bases · {data.concentrateCount} concentrados
+      </p>
 
       {timeline && (
         <div className="card p-5">
@@ -105,12 +105,12 @@ export function Dashboard() {
               <ResponsiveContainer width="100%" height={260}>
                 <LineChart data={timeline} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
-                  <XAxis dataKey="day" tickFormatter={formatDay} tick={{ fontSize: 11, fill: "#7f8a72" }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 11, fill: "#7f8a72" }} axisLine={false} tickLine={false} width={40} />
+                  <XAxis dataKey="day" tickFormatter={formatDay} tick={{ fontSize: 11, fill: "#5e554a" }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: "#5e554a" }} axisLine={false} tickLine={false} width={40} />
                   <Tooltip labelFormatter={(d) => formatDay(String(d))} />
                   <Legend wrapperStyle={{ fontSize: 12 }} formatter={(v) => (v === "colors" ? "Colores" : "Fórmulas")} />
-                  <Line type="monotone" dataKey="colors" name="colors" stroke="#ECEBDD" strokeWidth={2} dot={{ r: 4 }} />
-                  <Line type="monotone" dataKey="formulas" name="formulas" stroke="#FFB02E" strokeWidth={2} dot={{ r: 4 }} />
+                  <Line type="monotone" dataKey="colors" name="colors" stroke="#1F1B16" strokeWidth={2} dot={{ r: 4 }} />
+                  <Line type="monotone" dataKey="formulas" name="formulas" stroke="#008BC5" strokeWidth={2} dot={{ r: 4 }} />
                 </LineChart>
               </ResponsiveContainer>
             </>

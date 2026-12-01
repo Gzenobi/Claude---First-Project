@@ -168,7 +168,7 @@ export function Sidebar({
         {/* narrow icon rail — always visible, quick nav even when the panel is collapsed */}
         <nav className="rail-icons w-14 shrink-0 flex flex-col items-center py-4 gap-1.5 overflow-y-auto">
           <div className="rail-brand-dot w-[30px] h-[30px] rounded-md flex items-center justify-center mb-2" aria-hidden="true">
-            <span className="text-sm font-extrabold">C</span>
+            <span className="text-sm font-semibold">C</span>
           </div>
           {flatItems.map((item) => (
             <NavLink
@@ -191,7 +191,7 @@ export function Sidebar({
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="inline-block w-[9px] h-[9px] rounded-[1px] bg-sky -translate-y-px" aria-hidden="true" />
-                <span className="text-lg font-extrabold tracking-tight">Chromascan</span>
+                <span className="text-lg font-semibold tracking-tight">Chromascan</span>
               </div>
               <div className="text-xs rail-subtext mt-1.5 leading-snug">Costeo y precios de color · formulación industrial</div>
             </div>
@@ -216,7 +216,7 @@ export function Sidebar({
           <div className="flex-1 px-3 pb-3">
             {groups.map((group) => (
               <div key={group.label} className="mb-4">
-                <div className="nav-group-label text-xs font-bold px-2 mb-1.5">{group.label}</div>
+                <div className="nav-group-label text-xs font-semibold px-2 mb-1.5">{group.label}</div>
                 {group.items.map((item) => (
                   <NavLink
                     key={item.to}

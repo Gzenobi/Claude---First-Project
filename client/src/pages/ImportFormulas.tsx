@@ -217,7 +217,7 @@ export function ImportFormulas() {
   return (
     <div className="space-y-4 max-w-5xl">
       <div>
-        <h1 className="text-2xl font-bold text-navy">Importar Fórmulas</h1>
+        <h1 className="text-2xl font-semibold text-navy">Importar Fórmulas</h1>
         <p className="text-sm text-gray-dark mt-1">
           Arrastre decenas, cientos o miles de archivos .xlsx/.xls a la vez. El formato "Chromascan" se detecta automáticamente; otros
           formatos requieren mapear columnas <strong>una sola vez</strong> — el mismo mapeo se reaplica a todo el lote.

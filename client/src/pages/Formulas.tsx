@@ -42,7 +42,7 @@ export function Formulas() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-navy">Fórmulas de Color</h1>
+        <h1 className="text-2xl font-semibold text-navy">Fórmulas de Color</h1>
         <p className="text-sm text-gray-dark mt-1">Explore las fórmulas importadas o creadas manualmente por producto y color.</p>
       </div>
 

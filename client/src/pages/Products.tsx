@@ -119,7 +119,7 @@ export function Products() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-navy">Productos</h1>
+          <h1 className="text-2xl font-semibold text-navy">Productos</h1>
           <p className="text-sm text-gray-dark mt-1">Materiales (ej. Interthane 990, Interseal 670HS) y sus colores.</p>
         </div>
         <button className="btn-primary" onClick={() => setShowNew((s) => !s)}>

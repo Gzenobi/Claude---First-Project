@@ -85,7 +85,7 @@ export function CostList() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-navy">Lista de Costos</h1>
+          <h1 className="text-2xl font-semibold text-navy">Lista de Costos</h1>
           <p className="text-sm text-gray-dark mt-1">{items.length} cálculo(s) en la lista de trabajo.</p>
         </div>
         <div className="flex gap-2">
