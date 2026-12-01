@@ -19,22 +19,21 @@ Estas son decisiones que el usuario (Gabriel) ya tomó. No volver a preguntarlas
   - La contraseña real de la base está solo en la variable de entorno `DATABASE_URL` de Render (Environment tab del Web Service) — no se guarda en este repo ni en `server/.env` de producción.
 - Supabase marcó **RLS (Row Level Security) deshabilitado** en las 15 tablas como hallazgo de seguridad crítico por defecto — en principio no aplica como riesgo real acá porque la app nunca usa la API de Supabase ni expone la anon key al navegador (el backend Express se conecta directo por `DATABASE_URL`, sin pasar por PostgREST), pero quedó pendiente decidir si habilitarlo igual por las dudas (el usuario no lo confirmó todavía).
 
-## Identidad visual — "Hull & Oxide" (2026-10-31, reemplaza el branding AkzoNobel)
+## Identidad visual — "Night Shift" (2026-12-01, reemplaza la paleta Hull & Oxide)
 
-**DECISIÓN ACTUALIZADA**: se abandonó por completo el branding de AkzoNobel/International ("Rediseñemos, salgamos del branding de AKZO y busquemos algo mas moderno y funcional" — decisión explícita del usuario). Ya no aplica nada del manual de marca oficial de AkzoNobel para esta app. No reintroducir el navy `#003A70`, los logos de AkzoNobel/International, ni `.section-bar` sin que el usuario lo pida explícitamente.
+**DECISIÓN ACTUALIZADA**: tras comparar 7 direcciones de color (mockups "Opciones Visuales" + "Chromascan Glow") y, por separado, una estructura de sidebar de referencia que mandó el usuario, se adoptaron juntas: paleta **Night Shift** + **sidebar dual-rail**. Reemplaza el color y la tipografía de Hull & Oxide (2026-10-31); lo estructural de esa decisión que no cambió sigue vigente (ver abajo).
 
-- Sistema de diseño propio **"Hull & Oxide"**, inspirado en pinturas industriales/marinas reales (primer anticorrosivo rojo-óxido, pátina verdigris de herrajes de bronce) en vez de defaults genéricos de SaaS. Validado primero con un mockup interactivo (Artifact) antes de aplicarlo a toda la app real.
-- Paleta (tokens Tailwind v4 en `client/src/index.css`, vía `@theme`; los **nombres** de token quedaron igual que antes — `navy`, `sky`, `fuchsia`, `violet`, `purple` — solo cambiaron los **valores hex**, lo que permitió re-aplicar el rebrand global sin tocar la mayoría de los componentes):
-  - `navy` → **ink** `#1a1d1e` (texto, headers, botones, fondo del Sidebar).
-  - `sky` y `fuchsia` → **oxide** `#b23a1f` (mismo hex a propósito: único acento/link/selección y también el color de error/destructivo).
-  - `violet` → **ochre** `#a67c27` (advertencias).
-  - `purple`/`ultramarine` → **verdigris** `#2f6b5e` (positivo/success, 3er color de gráficos).
-  - `gray-dark` → gris cálido `#5c584f` (antes un gris frío `#5b6b7a`) — si aparece `#5b6b7a` hardcodeado en algún lado es un resabio viejo a corregir, no usar ese valor nunca más.
-- Tipografía: **Archivo** (sans, UI) + **IBM Plex Mono** (códigos de componente, cifras de datos) vía Google Fonts, cargadas en `client/index.html`.
-- Logos: **ninguno**. Se quitaron los logos de AkzoNobel (`akzonobel-white.svg`) e International (`international-blue.png`) del Sidebar/Header; en su lugar hay un wordmark propio "Chromascan" (cuadradito de acento `bg-sky` + texto) en `Sidebar.tsx`. Los archivos de logo en `client/public/logos/` quedaron sin referenciar — se pueden borrar si se quiere limpiar.
-- Encabezados de sub-sección usan la clase **`.panel-head`** (texto en negrita + una sola línea fina inferior `border-bottom`, sin relleno de color) — reemplaza a `.section-bar` (la barra sólida navy de la era AkzoNobel), que ya no se usa en ningún lado.
-- Se eliminó el patrón `border-l-4` (borde izquierdo de color grueso en cards de alerta) en toda la app — quedaba redundante con los `.badge` de estado y había sido marcado como anti-patrón ("side-tab") por el skill `/impeccable`. No reintroducirlo.
-- Nombres de producto en sentence case (ej. `Interthane 3230SG`), nunca ALL CAPS, al fusionar/renombrar.
+- A diferencia de Hull & Oxide (app clara con sidebar oscuro), **Night Shift es una app oscura de punta a punta** — consola de operador, casi negro, ámbar fósforo. `:root` en `client/src/index.css` quedó en `color-scheme: dark` con `--bg-app`/`--bg-surface`/`--border-subtle`/`--text-primary`/`--text-secondary` todos redefinidos para fondo oscuro — no son solo los tokens de marca, es el tema entero.
+- Paleta (mismos **nombres** de token Tailwind que antes — `navy`, `sky`, `fuchsia`, `violet`, `purple` — valores nuevos):
+  - `navy` → texto principal, ahora **claro** `#ecebdd` (headers, texto de botones secundarios) — ya no sirve como "fondo oscuro", para eso están los tokens nuevos `--rail-bg`/`--rail-active-bg`.
+  - `sky` → **ámbar** `#ffb02e` (único acento: links, selección, botón primario, progreso).
+  - `violet` → ámbar también (advertencia, mismo tono que `sky` a propósito).
+  - `fuchsia` → **rojo-óxido** `#ff6349` (error/destructivo — a propósito *distinto* del acento esta vez, para no confundir alerta con advertencia).
+  - `purple`/`ultramarine` → **verde fósforo** `#7fd88a` (positivo/éxito, 3er color de gráficos).
+  - `gray-dark` → oliva cálido `#7f8a72` (texto secundario, legible sobre el casi-negro).
+- Tipografía: **Chakra Petch** (sans, UI) + **Share Tech Mono** (códigos de componente, cifras) vía Google Fonts en `client/index.html` — reemplaza Archivo + IBM Plex Mono.
+- **Sidebar dual-rail** (`client/src/components/Sidebar.tsx`, rediseñado): carril angosto de íconos siempre visible (56px, navegación rápida, también funciona con el panel colapsado) + panel ancho (270px) con los 10 ítems reales agrupados en 4 secciones (`Operación`: Dashboard/Calcular Color/Lista de Costos · `Catálogo`: Productos/Fórmulas de Color/Costos de Componentes · `Datos`: Importar Fórmulas/Importar Costos/Historial · `Sistema`: Configuración). El panel se puede colapsar en desktop (botón `‹`/`›`, estado local sin persistir — no sobrevive a un refresh). Los chevrons junto a cada ítem son decorativos (ningún grupo tiene sub-ítems reales todavía); si en el futuro se agregan subrutas, ahí sí conectarlos a un expand/collapse real. El drawer mobile (con arrastre "Vidrio", ver abajo) ahora carga el carril + panel juntos como una sola superposición de 326px.
+- Lo que **no cambió** respecto a Hull & Oxide: sin logos de AkzoNobel/International (wordmark propio "Chromascan"), `.panel-head` para sub-encabezados (no `.section-bar`), sin `border-l-4` en cards de alerta, nombres de producto en sentence case. No reintroducir el navy `#003A70` ni los logos viejos.
 
 ## Movimiento/interacción — "Vidrio" (2026-11-02)
 

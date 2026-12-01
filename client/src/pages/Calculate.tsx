@@ -5,8 +5,8 @@ import { api, type Product, type ColorSummary, type FormulaSummary, type Pricing
 import { SearchableSelect } from "../components/SearchableSelect";
 import { money, qty, pct, roleLabel } from "../lib/format";
 
-// Secuencia de marca "Hull & Oxide" para gráficos categóricos: Ink -> Oxide -> Verdigris.
-const DONUT_COLORS = ["#1A1D1E", "#B23A1F", "#2F6B5E"];
+// Secuencia de marca "Night Shift" para gráficos categóricos: texto claro -> ámbar -> verde fósforo.
+const DONUT_COLORS = ["#ECEBDD", "#FFB02E", "#7FD88A"];
 
 export function Calculate() {
   const [params, setParams] = useSearchParams();

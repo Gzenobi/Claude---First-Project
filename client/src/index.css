@@ -1,51 +1,59 @@
 @import "tailwindcss";
 
-/* "Hull & Oxide" — paleta propia del proyecto, inspirada en pinturas
-   industriales y navales (primer anticorrosivo rojo óxido, pátina de bronce
-   verdigris), en reemplazo del branding institucional de AkzoNobel. Se
-   mantienen los nombres de los tokens anteriores (navy/sky/fuchsia/violet/
-   purple) para que cada clase de Tailwind ya usada en las páginas (text-navy,
-   bg-sky, etc.) tome el color nuevo sin tener que tocar archivo por archivo.
+/* "Night Shift" — paleta propia del proyecto (2026-12-01, reemplaza a
+   "Hull & Oxide"), elegida junto con el sidebar dual-rail tras comparar
+   7 direcciones de color. A diferencia de Hull & Oxide (app clara con
+   sidebar oscuro), esta es una app oscura de punta a punta: consola de
+   operador, casi negro, ámbar fósforo, tipografía monoespaciada tipo
+   terminal. Se mantienen los nombres de los tokens anteriores (navy/sky/
+   fuchsia/violet/purple) para que cada clase de Tailwind ya usada en las
+   páginas (text-navy, bg-sky, etc.) tome el color nuevo sin tener que
+   tocar archivo por archivo.
    Mapeo semántico:
-     navy  -> ink       (texto principal, headers, sidebar, botones)
-     sky   -> oxide      (único acento: links, selección, progreso, alerta)
-     fuchsia -> oxide     (error/destructivo — mismo acento que sky)
-     violet -> ochre      (advertencia)
-     purple -> verdigris  (positivo/éxito, tercer color de gráficos) */
+     navy  -> texto principal, ahora CLARO (la app es oscura)
+     sky   -> ámbar, único acento: links, selección, progreso, botón primario
+     violet -> ámbar también (advertencia; mismo tono a propósito)
+     fuchsia -> rojo-óxido, distinto del acento (error/destructivo)
+     purple -> verde fósforo (positivo/éxito, tercer color de gráficos) */
 @theme {
-  --color-navy: #1a1d1e;
-  --color-sky: #b23a1f;
-  --color-purple: #2f6b5e;
-  --color-ultramarine: #2f6b5e;
-  --color-fuchsia: #b23a1f;
-  --color-violet: #a67c27;
+  --color-navy: #ecebdd;
+  --color-sky: #ffb02e;
+  --color-purple: #7fd88a;
+  --color-ultramarine: #7fd88a;
+  --color-fuchsia: #ff6349;
+  --color-violet: #ffb02e;
 
-  --color-navy-light: #d6d4ce;
-  --color-sky-light: #ecd9d2;
-  --color-purple-light: #d7e6e1;
-  --color-ultramarine-light: #d7e6e1;
-  --color-fuchsia-light: #ecd9d2;
-  --color-violet-light: #ecdfc4;
+  --color-navy-light: rgba(236, 235, 221, 0.12);
+  --color-sky-light: rgba(255, 176, 46, 0.16);
+  --color-purple-light: rgba(127, 216, 138, 0.16);
+  --color-ultramarine-light: rgba(127, 216, 138, 0.16);
+  --color-fuchsia-light: rgba(255, 99, 73, 0.16);
+  --color-violet-light: rgba(255, 176, 46, 0.16);
 
-  /* Gris cálido (no azulado) para que acompañe al ink en vez del gris frío
-     de antes; ~5.3:1 de contraste sobre blanco, pasa WCAG AA. */
-  --color-gray-dark: #5c584f;
-  --color-gray-light: #c3bfb5;
+  /* Gris cálido oliva — texto secundario, visible sobre el casi-negro de fondo. */
+  --color-gray-dark: #7f8a72;
+  --color-gray-light: #33402c;
 
-  /* Archivo para texto de interfaz; IBM Plex Mono para códigos de
-     componente, estándares y cifras — no es disfraz "técnico", es el uso
-     real de una monoespaciada (medir y codificar es lo que hace la app). */
-  --font-sans: "Archivo", "Helvetica Neue", "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+  /* Chakra Petch para UI (tiene ese aire de consola/HUD sin caer en
+     "cosplay técnico"); Share Tech Mono para códigos de componente,
+     estándares y cifras — monoespaciada real para medir/codificar. */
+  --font-sans: "Chakra Petch", "Helvetica Neue", "Segoe UI", sans-serif;
+  --font-mono: "Share Tech Mono", ui-monospace, "SFMono-Regular", monospace;
 }
 
 :root {
-  color-scheme: light;
-  --bg-app: #efeeea;
-  --bg-surface: #ffffff;
-  --border-subtle: #dad7d0;
-  --text-primary: #1a1d1e;
-  --text-secondary: #5c584f;
+  color-scheme: dark;
+  --bg-app: #0a0d0a;
+  --bg-surface: #10140d;
+  --border-subtle: #263021;
+  --text-primary: #ecebdd;
+  --text-secondary: #7f8a72;
+  /* Específicos del sidebar dual-rail: el carril de íconos es una capa más
+     oscura que el resto de la app, y el ítem activo se despega con un
+     relleno propio — ninguno de los dos corresponde a un token semántico
+     existente, así que son variables nuevas en vez de forzar --color-navy. */
+  --rail-bg: #050704;
+  --rail-active-bg: #1a2114;
 }
 
 html,
@@ -79,7 +87,7 @@ body {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
-  box-shadow: 0 1px 2px rgba(26, 29, 30, 0.05);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 /* Encabezado de panel: título simple con una regla fina abajo, como una hoja
@@ -100,26 +108,30 @@ body {
   border-radius: 6px;
   padding: 0.6rem 0.85rem;
   font-size: 0.875rem;
-  background: white;
+  background: var(--bg-surface);
+  color: var(--text-primary);
   outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
+.input::placeholder {
+  color: var(--text-secondary);
+}
 .input:focus {
   border-color: var(--color-sky);
-  box-shadow: 0 0 0 3px rgba(178, 58, 31, 0.15);
+  box-shadow: 0 0 0 3px rgba(255, 176, 46, 0.18);
 }
 
 .btn-primary {
-  background: var(--color-navy);
-  color: white;
+  background: var(--color-sky);
+  color: #0a0d0a;
   border-radius: 6px;
   padding: 0.6rem 1.15rem;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 700;
   transition: background 0.15s, transform 0.1s;
 }
 .btn-primary:hover {
-  background: #000000;
+  background: #ffc154;
 }
 .btn-primary:active {
   transform: scale(0.98);
@@ -130,8 +142,8 @@ body {
 }
 
 .btn-secondary {
-  background: white;
-  color: var(--color-navy);
+  background: var(--bg-surface);
+  color: var(--text-primary);
   border: 1px solid var(--border-subtle);
   border-radius: 6px;
   padding: 0.6rem 1.15rem;
@@ -140,7 +152,7 @@ body {
   transition: background 0.15s, transform 0.1s;
 }
 .btn-secondary:hover {
-  background: var(--bg-app);
+  background: var(--border-subtle);
 }
 .btn-secondary:active {
   transform: scale(0.98);
@@ -155,8 +167,8 @@ body {
   font-size: 0.7rem;
   font-weight: 600;
 }
-/* Semáforo propio: Verdigris = positivo, Ochre = alerta, Oxide = alerta
-   fuerte/error — nunca verde/amarillo/rojo genéricos de semáforo. */
+/* Semáforo propio: verde fósforo = positivo, ámbar = alerta, rojo-óxido =
+   alerta fuerte/error — nunca verde/amarillo/rojo genéricos de semáforo. */
 .badge-ok {
   background: var(--color-purple-light);
   color: var(--color-purple);
@@ -170,24 +182,24 @@ body {
   color: var(--color-fuchsia);
 }
 
-/* "Vidrio" — dirección de movimiento elegida por el usuario sobre Hull &
-   Oxide: las superficies que de verdad se superponen a otro contenido (el
-   drawer mobile, el dropdown de búsqueda, los modales) son material
-   translúcido real en vez de un fondo liso — nunca decorativo en superficies
-   que no tapan nada detrás. */
+/* "Vidrio" — dirección de movimiento elegida por el usuario: las superficies
+   que de verdad se superponen a otro contenido (el drawer mobile, el
+   dropdown de búsqueda, los modales) son material translúcido real en vez
+   de un fondo liso — nunca decorativo en superficies que no tapan nada
+   detrás. */
 .glass-dark {
-  background: rgba(26, 29, 30, 0.86);
+  background: rgba(5, 7, 4, 0.88);
   backdrop-filter: blur(20px) saturate(160%);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
 }
 .glass-light {
-  background: rgba(255, 255, 255, 0.82);
+  background: rgba(16, 20, 13, 0.84);
   backdrop-filter: blur(18px) saturate(150%);
   -webkit-backdrop-filter: blur(18px) saturate(150%);
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass-dark {
-    background: var(--color-navy);
+    background: var(--rail-bg);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
@@ -205,11 +217,18 @@ body {
    `md:` de Tailwind sin pelear de especificidad. */
 @media (min-width: 768px) {
   .sidebar-drawer {
-    background: var(--color-navy) !important;
+    background: var(--rail-bg) !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     transform: none !important;
     visibility: visible !important;
+  }
+  .sidebar-drawer .rail-icons {
+    background: var(--rail-bg);
+  }
+  .sidebar-drawer .nav-panel {
+    background: var(--bg-app);
+    border-right: 1px solid var(--border-subtle);
   }
 }
 
@@ -230,4 +249,59 @@ body {
   .glass-pop-in {
     animation: none;
   }
+}
+
+/* Sidebar dual-rail: carril angosto de íconos (siempre visible, navegación
+   rápida) + panel ancho con grupos, colapsable en desktop. En mobile ambos
+   quedan transparentes y el .glass-dark del <aside> se ve de punta a punta;
+   en desktop cada uno toma su propio fondo (ver el @media de arriba). */
+.rail-brand-dot {
+  background: var(--color-sky);
+  color: var(--bg-app);
+}
+.rail-icon-btn {
+  color: var(--text-secondary);
+}
+.rail-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-primary);
+}
+.rail-icon-btn.active {
+  background: var(--rail-active-bg);
+  color: var(--color-sky);
+}
+.rail-subtext {
+  color: var(--text-secondary);
+}
+.rail-border {
+  border-color: var(--border-subtle);
+}
+.rail-collapse-btn,
+.rail-expand-btn {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+.rail-expand-btn {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+.nav-group-label {
+  color: var(--color-sky);
+  opacity: 0.85;
+}
+.nav-panel-item {
+  color: var(--text-primary);
+}
+.nav-panel-item .nav-panel-icon,
+.nav-panel-item .chev {
+  color: var(--text-secondary);
+}
+.nav-panel-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.nav-panel-item.active {
+  background: var(--rail-active-bg);
+}
+.nav-panel-item.active .nav-panel-icon {
+  color: var(--color-sky);
 }

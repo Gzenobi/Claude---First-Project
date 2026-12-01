@@ -105,12 +105,12 @@ export function Dashboard() {
               <ResponsiveContainer width="100%" height={260}>
                 <LineChart data={timeline} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="var(--border-subtle)" />
-                  <XAxis dataKey="day" tickFormatter={formatDay} tick={{ fontSize: 11, fill: "#5c584f" }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 11, fill: "#5c584f" }} axisLine={false} tickLine={false} width={40} />
+                  <XAxis dataKey="day" tickFormatter={formatDay} tick={{ fontSize: 11, fill: "#7f8a72" }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: "#7f8a72" }} axisLine={false} tickLine={false} width={40} />
                   <Tooltip labelFormatter={(d) => formatDay(String(d))} />
                   <Legend wrapperStyle={{ fontSize: 12 }} formatter={(v) => (v === "colors" ? "Colores" : "Fórmulas")} />
-                  <Line type="monotone" dataKey="colors" name="colors" stroke="#1A1D1E" strokeWidth={2} dot={{ r: 4 }} />
-                  <Line type="monotone" dataKey="formulas" name="formulas" stroke="#B23A1F" strokeWidth={2} dot={{ r: 4 }} />
+                  <Line type="monotone" dataKey="colors" name="colors" stroke="#ECEBDD" strokeWidth={2} dot={{ r: 4 }} />
+                  <Line type="monotone" dataKey="formulas" name="formulas" stroke="#FFB02E" strokeWidth={2} dot={{ r: 4 }} />
                 </LineChart>
               </ResponsiveContainer>
             </>

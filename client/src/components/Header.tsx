@@ -41,7 +41,7 @@ export function Header({
   const hasResults = results && (results.products.length || results.colors.length || results.components.length);
 
   return (
-    <header className="h-16 shrink-0 bg-white border-b border-(--border-subtle) flex items-center px-4 md:px-6 gap-3 md:gap-4">
+    <header className="h-16 shrink-0 bg-(--bg-surface) border-b border-(--border-subtle) flex items-center px-4 md:px-6 gap-3 md:gap-4">
       <button
         ref={menuButtonRef}
         className="md:hidden text-navy shrink-0 active:scale-90 transition-transform"

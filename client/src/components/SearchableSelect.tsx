@@ -148,7 +148,7 @@ export function SearchableSelect({
       </button>
       {open && (
         <div className="absolute mt-1 w-full card z-40 max-h-72 overflow-y-auto">
-          <div className="p-2 sticky top-0 bg-white border-b border-(--border-subtle)">
+          <div className="p-2 sticky top-0 bg-(--bg-surface) border-b border-(--border-subtle)">
             <input
               autoFocus
               className="input w-full"
