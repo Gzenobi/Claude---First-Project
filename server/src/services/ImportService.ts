@@ -17,9 +17,11 @@ import type {
 type CostRowClassification = "NEW" | "UPDATED" | "UNCHANGED" | "REJECTED" | "NO_COST";
 
 // ---------------------------------------------------------------------------
-// Almacenamiento en memoria de lotes en estado "preview" (no confirmados).
-// No se escribe en la base de datos hasta que el usuario llama a commit().
-// Limitación conocida (MVP): se pierde si el proceso del servidor reinicia.
+// Almacenamiento de lotes en estado "preview" (no confirmados). Se guardan en
+// la base (tabla PendingImportBatch), no en memoria del proceso: en
+// producción (free tier de Render, que apaga el servicio tras ~15 min sin
+// tráfico) un Map en memoria se perdía entre el preview y el commit si el
+// servicio se reiniciaba en el medio, y el commit fallaba sin escribir nada.
 // ---------------------------------------------------------------------------
 
 interface PendingFormulaBatch {
@@ -36,7 +38,25 @@ interface PendingCostBatch {
 }
 type PendingBatch = PendingFormulaBatch | PendingCostBatch;
 
-const pendingBatches = new Map<string, PendingBatch>();
+const PENDING_BATCH_MAX_AGE_MS = 48 * 60 * 60 * 1000;
+
+const pendingBatches = {
+  async get(batchId: string): Promise<PendingBatch | undefined> {
+    const row = await prisma.pendingImportBatch.findUnique({ where: { id: batchId } });
+    return row ? (JSON.parse(row.dataJson) as PendingBatch) : undefined;
+  },
+  async set(batchId: string, batch: PendingBatch): Promise<void> {
+    // Oportunidad barata para no acumular para siempre previews que nunca
+    // se confirmaron (ej. el usuario analizó y nunca volvió).
+    await prisma.pendingImportBatch.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - PENDING_BATCH_MAX_AGE_MS) } } });
+    await prisma.pendingImportBatch.create({
+      data: { id: batchId, type: batch.type, dataJson: JSON.stringify(batch) },
+    });
+  },
+  async delete(batchId: string): Promise<void> {
+    await prisma.pendingImportBatch.deleteMany({ where: { id: batchId } });
+  },
+};
 
 export type FileClassification = "OK" | "NEEDS_MAPPING" | "FAILED";
 
@@ -169,7 +189,7 @@ export async function previewFormulaImport(
     });
   }
 
-  pendingBatches.set(batchId, { type: "FORMULAS", createdAt: Date.now(), files: batchFiles, issues: allIssues });
+  await pendingBatches.set(batchId, { type: "FORMULAS", createdAt: Date.now(), files: batchFiles, issues: allIssues });
 
   return {
     batchId,
@@ -193,7 +213,7 @@ export interface CommitSummary {
 }
 
 export async function commitFormulaImport(batchId: string): Promise<CommitSummary> {
-  const batch = pendingBatches.get(batchId);
+  const batch = await pendingBatches.get(batchId);
   if (!batch || batch.type !== "FORMULAS") {
     throw new Error("Lote de importación no encontrado o expirado. Vuelva a analizar los archivos.");
   }
@@ -265,7 +285,7 @@ export async function commitFormulaImport(batchId: string): Promise<CommitSummar
     },
   });
 
-  pendingBatches.delete(batchId);
+  await pendingBatches.delete(batchId);
 
   return {
     importBatchId: importBatch.id,
@@ -443,7 +463,7 @@ export async function previewCostImport(
     }
   }
 
-  pendingBatches.set(batchId, { type: "COST_MASTER", createdAt: Date.now(), rows: allRows, issues: allIssues });
+  await pendingBatches.set(batchId, { type: "COST_MASTER", createdAt: Date.now(), rows: allRows, issues: allIssues });
 
   const totals = {
     new: allRows.filter((r) => r.classification === "NEW").length,
@@ -511,7 +531,7 @@ export async function commitCostImport(
   batchId: string,
   versionLabel: string
 ): Promise<CommitSummary & { new: number; updated: number; unchanged: number; noCost: number }> {
-  const batch = pendingBatches.get(batchId);
+  const batch = await pendingBatches.get(batchId);
   if (!batch || batch.type !== "COST_MASTER") {
     throw new Error("Lote de importación no encontrado o expirado. Vuelva a analizar los archivos.");
   }
@@ -638,7 +658,7 @@ export async function commitCostImport(
     data: { summaryJson: JSON.stringify({ created, updated, unchanged, rejected, noCost }) },
   });
 
-  pendingBatches.delete(batchId);
+  await pendingBatches.delete(batchId);
 
   return {
     importBatchId: importBatch.id,

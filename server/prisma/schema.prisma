@@ -252,6 +252,19 @@ model ImportError {
   createdAt     DateTime @default(now())
 }
 
+// Lotes de importación en estado "preview" (todavía no confirmados).
+// Antes vivían solo en memoria del proceso y se perdían si el servicio se
+// reiniciaba entre el preview y el commit — en producción (free tier de
+// Render, que apaga el servicio tras ~15 min sin tráfico) esto hacía que
+// una importación confirmada no guardara nada. Ahora quedan en la base
+// hasta que se confirman (se borran) o quedan obsoletos (ver cleanup).
+model PendingImportBatch {
+  id        String   @id
+  type      String   // "FORMULAS" | "COST_MASTER"
+  dataJson  String   // JSON del PendingBatch (archivos/filas parseadas + issues)
+  createdAt DateTime @default(now())
+}
+
 model ImportTemplate {
   id          String   @id @default(cuid())
   name        String   @unique
