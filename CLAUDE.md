@@ -98,6 +98,11 @@ Reglas ya confirmadas, válidas para toda fusión futura de variantes equivalent
 - Pendientes que surjan en la conversación (preguntas sin responder, tareas a futuro) → nota en `docs/Pendientes/`. Cuando se resuelven, pasar a `estado: Hecho` en vez de borrar la nota.
 - Los archivos locales de Obsidian (`docs/.obsidian/workspace*.json`, caché, `.trash/`) están en `.gitignore`.
 
+## Skill Ponytail (2026-12-02)
+
+- Las 6 skills de Ponytail (`DietrichGebert/ponytail`, MIT) están copiadas en `.claude/skills/ponytail*`. Solo los `SKILL.md`, **sin los hooks** del plugin: no se activa sola, se usa a pedido con `/ponytail` (y `/ponytail-review`, `/ponytail-audit`, etc.).
+- Para actualizarla: volver a copiar `skills/*/SKILL.md` desde el repo oficial, leyéndolos antes.
+
 ## Pendiente sin resolver
 
 - La pregunta sobre "los que tienen guion, deberían ir sin guion" quedó sin responder (el usuario descartó la pregunta de aclaración). No asumir ninguna interpretación hasta que el usuario la retome.
