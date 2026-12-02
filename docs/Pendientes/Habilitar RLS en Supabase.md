@@ -1,10 +1,14 @@
 ---
 tags: [pendiente]
-estado: Por decidir
+estado: Hecho
 prioridad: media
+creado: 2026-11-30
 ---
 # Habilitar RLS en Supabase
 
-Supabase marca RLS deshabilitado en las 15 tablas. La app no usa la API de Supabase, así que el riesgo real es bajo. Falta decidir si se habilita igual.
+> [!success] Resuelto el 2026-12-02
+> Se decidió mantener RLS activo en todas las tablas. Ver [[RLS en Supabase]].
+
+Supabase marcaba RLS deshabilitado en las tablas. La app no usa la API de Supabase, así que el riesgo real era bajo, pero faltaba decidir si se habilitaba igual.
 
 Ver [[Base de datos en Supabase]].
