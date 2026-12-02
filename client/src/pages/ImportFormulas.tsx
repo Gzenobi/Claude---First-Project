@@ -95,6 +95,7 @@ export function ImportFormulas() {
   const [mappingOpen, setMappingOpen] = useState(false);
   const [globalMapping, setGlobalMapping] = useState<MappingState | null>(null);
   const [result, setResult] = useState<AggregatedResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   function addFiles(list: FileList | null) {
@@ -123,6 +124,7 @@ export function ImportFormulas() {
   async function analyze() {
     if (files.length === 0) return;
     setBusy(true);
+    setError(null);
     setProgress({ phase: "analyze", processed: 0, total: files.length });
     try {
       const chunks = chunk(files, CHUNK_SIZE);
@@ -140,6 +142,8 @@ export function ImportFormulas() {
         setProgress({ phase: "analyze", processed, total: files.length });
       }
       setPreview(aggregated);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo analizar los archivos. Intente de nuevo.");
     } finally {
       setBusy(false);
     }
@@ -148,6 +152,7 @@ export function ImportFormulas() {
   async function commit() {
     if (!preview) return;
     setBusy(true);
+    setError(null);
     setProgress({ phase: "commit", processed: 0, total: preview.batchIds.length });
     try {
       const aggregated: AggregatedResult = { imported: 0, skippedDuplicates: 0, rejected: 0, errorCount: 0, warningCount: 0 };
@@ -166,6 +171,14 @@ export function ImportFormulas() {
       setPreview(null);
       setFiles([]);
       setDuplicateFilesSkipped(0);
+    } catch (e) {
+      // Si falla a mitad de lote, no se pierde lo ya confirmado: el preview
+      // queda intacto para poder reintentar el commit sin volver a analizar.
+      setError(
+        e instanceof Error
+          ? `${e.message} Los archivos ya analizados no se perdieron — puede reintentar la importación.`
+          : "No se pudo completar la importación. Los archivos ya analizados no se perdieron — puede reintentar."
+      );
     } finally {
       setBusy(false);
     }
@@ -250,6 +263,12 @@ export function ImportFormulas() {
           </p>
         )}
       </div>
+
+      {error && (
+        <div className="card p-4 border border-fuchsia/40">
+          <p className="text-sm text-fuchsia font-medium">{error}</p>
+        </div>
+      )}
 
       {files.length > 0 && (
         <div className="card p-4">

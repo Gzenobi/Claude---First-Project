@@ -36,6 +36,7 @@ export function ImportCosts() {
   const [versionLabel, setVersionLabel] = useState("");
   const [result, setResult] = useState<Awaited<ReturnType<typeof api.imports.commitCosts>> | null>(null);
   const [costSource, setCostSource] = useState<"CKM3_USD_LTR" | "COSTO_UNIDAD">("CKM3_USD_LTR");
+  const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   function addFiles(list: FileList | null) {
@@ -49,6 +50,7 @@ export function ImportCosts() {
   async function analyze() {
     if (files.length === 0) return;
     setBusy(true);
+    setError(null);
     try {
       const templates: Record<string, unknown> = {};
       for (const [fileName, m] of Object.entries(mappings)) {
@@ -70,6 +72,8 @@ export function ImportCosts() {
       const sapCostSources: Record<string, "CKM3_USD_LTR" | "COSTO_UNIDAD"> = {};
       files.forEach((f) => (sapCostSources[f.name] = costSource));
       setPreview(await api.imports.previewCosts(files, templates, sapCostSources));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo analizar los archivos. Intente de nuevo.");
     } finally {
       setBusy(false);
     }
@@ -78,10 +82,17 @@ export function ImportCosts() {
   async function commit() {
     if (!preview) return;
     setBusy(true);
+    setError(null);
     try {
       setResult(await api.imports.commitCosts(preview.batchId, versionLabel || `Importación ${new Date().toLocaleString("es-AR")}`));
       setPreview(null);
       setFiles([]);
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? `${e.message} Los archivos ya analizados no se perdieron — puede reintentar la importación.`
+          : "No se pudo completar la importación. Los archivos ya analizados no se perdieron — puede reintentar."
+      );
     } finally {
       setBusy(false);
     }
@@ -117,6 +128,12 @@ export function ImportCosts() {
         <input ref={inputRef} type="file" multiple accept=".xlsx,.xls" className="hidden" onChange={(e) => addFiles(e.target.files)} />
         {files.length > 0 && <p className="text-sm mt-3">{files.length} archivo(s) seleccionado(s)</p>}
       </div>
+
+      {error && (
+        <div className="card p-4 border border-fuchsia/40">
+          <p className="text-sm text-fuchsia font-medium">{error}</p>
+        </div>
+      )}
 
       {files.length > 0 && (
         <div className="card p-4">

@@ -72,6 +72,14 @@ export async function previewFormulaImport(
   const allIssues: RowIssue[] = [];
   const filePreviews: FormulaFilePreview[] = [];
 
+  // Parsear primero, sin tocar la base — así la revisión de "¿ya existe este
+  // color?" de más abajo se hace en una sola consulta para todo el lote, en
+  // vez de una por fórmula. Con lotes de cientos/miles de archivos, una
+  // consulta por fórmula contra Supabase (latencia de red real, no la del
+  // Postgres local de desarrollo) es lo que hacía parecer "colgada" la
+  // importación en producción.
+  const parsedByFile: { name: string; classification: FileClassification; formulas: ParsedFormulaRow[]; issues: RowIssue[]; suggestedHeaders?: { headerRow: number; headers: string[] } }[] = [];
+
   for (const file of files) {
     try {
       const wb = parseWorkbook(file.name, file.buffer);
@@ -106,54 +114,59 @@ export async function previewFormulaImport(
         }
       }
 
-      // Un color puede tener más de una fórmula válida para el mismo volumen
-      // comercial (revisiones en el tiempo, distinta planta/receta, etc. —
-      // confirmado por el usuario): no se omite ninguna, solo se avisa que
-      // ya existían otras, para que se puedan distinguir/elegir al calcular.
-      for (const f of formulas) {
-        const existingColor = await prisma.color.findFirst({
-          where: { code: f.colorCode, product: { code: f.productCode } },
-          include: { formulas: true },
-        });
-        if (existingColor) {
-          const siblings = existingColor.formulas.filter(
-            (ef) => ef.commercialVolume.toString() === f.commercialVolume && ef.commercialVolumeUnit === f.commercialVolumeUnit
-          );
-          if (siblings.length > 0) {
-            issues.push({
-              fileName: file.name,
-              rowRef: f.colorCode,
-              severity: "WARNING",
-              message: `Ya hay ${siblings.length} fórmula(s) cargada(s) para el color ${f.colorCode} con el mismo volumen comercial (${f.commercialVolume} ${f.commercialVolumeUnit}); esta se agregará como una fórmula adicional, seleccionable al calcular.`,
-            });
-          }
-        }
-      }
-
-      batchFiles.push({ name: file.name, classification, formulas });
-      allIssues.push(...issues);
-      filePreviews.push({
-        fileName: file.name,
-        classification,
-        suggestedHeaders,
-        formulaCount: formulas.length,
-        colorCodes: formulas.map((f) => f.colorCode),
-        errors: issues.filter((i) => i.severity === "ERROR"),
-        warnings: issues.filter((i) => i.severity === "WARNING"),
-      });
+      parsedByFile.push({ name: file.name, classification, formulas, issues, suggestedHeaders });
     } catch (e) {
       const message = e instanceof Error ? e.message : "Error desconocido al leer el archivo.";
-      allIssues.push({ fileName: file.name, severity: "ERROR", message });
-      batchFiles.push({ name: file.name, classification: "FAILED", formulas: [] });
-      filePreviews.push({
-        fileName: file.name,
-        classification: "FAILED",
-        formulaCount: 0,
-        colorCodes: [],
-        errors: [{ fileName: file.name, severity: "ERROR", message }],
-        warnings: [],
-      });
+      parsedByFile.push({ name: file.name, classification: "FAILED", formulas: [], issues: [{ fileName: file.name, severity: "ERROR", message }] });
     }
+  }
+
+  // Un color puede tener más de una fórmula válida para el mismo volumen
+  // comercial (revisiones en el tiempo, distinta planta/receta, etc. —
+  // confirmado por el usuario): no se omite ninguna, solo se avisa que ya
+  // existían otras, para que se puedan distinguir/elegir al calcular. Se
+  // busca todo el lote de una, no fórmula por fórmula.
+  const allFormulas = parsedByFile.flatMap((f) => f.formulas);
+  const productCodes = [...new Set(allFormulas.map((f) => f.productCode))];
+  const existingColors = productCodes.length
+    ? await prisma.color.findMany({
+        where: { product: { code: { in: productCodes } } },
+        include: { formulas: true, product: true },
+      })
+    : [];
+  const existingByKey = new Map<string, (typeof existingColors)[number]>();
+  for (const c of existingColors) existingByKey.set(`${c.product.code}::${c.code}`, c);
+
+  for (const file of parsedByFile) {
+    const issues = [...file.issues];
+    for (const f of file.formulas) {
+      const existingColor = existingByKey.get(`${f.productCode}::${f.colorCode}`);
+      if (existingColor) {
+        const siblings = existingColor.formulas.filter(
+          (ef) => ef.commercialVolume.toString() === f.commercialVolume && ef.commercialVolumeUnit === f.commercialVolumeUnit
+        );
+        if (siblings.length > 0) {
+          issues.push({
+            fileName: file.name,
+            rowRef: f.colorCode,
+            severity: "WARNING",
+            message: `Ya hay ${siblings.length} fórmula(s) cargada(s) para el color ${f.colorCode} con el mismo volumen comercial (${f.commercialVolume} ${f.commercialVolumeUnit}); esta se agregará como una fórmula adicional, seleccionable al calcular.`,
+          });
+        }
+      }
+    }
+
+    batchFiles.push({ name: file.name, classification: file.classification, formulas: file.formulas });
+    allIssues.push(...issues);
+    filePreviews.push({
+      fileName: file.name,
+      classification: file.classification,
+      suggestedHeaders: file.suggestedHeaders,
+      formulaCount: file.formulas.length,
+      colorCodes: file.formulas.map((f) => f.colorCode),
+      errors: issues.filter((i) => i.severity === "ERROR"),
+      warnings: issues.filter((i) => i.severity === "WARNING"),
+    });
   }
 
   pendingBatches.set(batchId, { type: "FORMULAS", createdAt: Date.now(), files: batchFiles, issues: allIssues });
@@ -197,23 +210,33 @@ export async function commitFormulaImport(batchId: string): Promise<CommitSummar
   let imported = 0;
   let skippedDuplicates = 0;
   let rejected = 0;
+  // Cache de componentes (bases/concentrados) resuelto una sola vez por lote:
+  // los mismos códigos de materia prima se repiten entre fórmulas, y sin esto
+  // cada repetición dispara una consulta/escritura más contra la base — con
+  // cientos de fórmulas y la latencia real de Supabase desde Render, esa
+  // repetición es lo que hacía sentir "colgada" la importación.
+  const componentCache = new Map<string, ComponentRecord>();
+  const importErrors: {
+    fileName: string;
+    rowRef?: string;
+    severity: "ERROR" | "WARNING";
+    message: string;
+    rawDataJson?: string;
+  }[] = [];
 
   for (const file of batch.files) {
     for (const f of file.formulas) {
       try {
-        await importOneFormula(f, importBatch.id);
+        await importOneFormula(f, importBatch.id, componentCache);
         imported++;
       } catch (e) {
         rejected++;
-        await prisma.importError.create({
-          data: {
-            importBatchId: importBatch.id,
-            fileName: file.name,
-            rowRef: f.colorCode,
-            severity: "ERROR",
-            message: e instanceof Error ? e.message : "Error desconocido al importar la fórmula.",
-            rawDataJson: JSON.stringify(f),
-          },
+        importErrors.push({
+          fileName: file.name,
+          rowRef: f.colorCode,
+          severity: "ERROR",
+          message: e instanceof Error ? e.message : "Error desconocido al importar la fórmula.",
+          rawDataJson: JSON.stringify(f),
         });
       }
     }
@@ -221,14 +244,17 @@ export async function commitFormulaImport(batchId: string): Promise<CommitSummar
 
   const warningCount = batch.issues.filter((i) => i.severity === "WARNING").length;
   for (const issue of batch.issues) {
-    await prisma.importError.create({
-      data: {
-        importBatchId: importBatch.id,
-        fileName: issue.fileName,
-        rowRef: issue.rowRef,
-        severity: issue.severity,
-        message: issue.message,
-      },
+    importErrors.push({
+      fileName: issue.fileName,
+      rowRef: issue.rowRef,
+      severity: issue.severity,
+      message: issue.message,
+    });
+  }
+
+  if (importErrors.length > 0) {
+    await prisma.importError.createMany({
+      data: importErrors.map((e) => ({ importBatchId: importBatch.id, ...e })),
     });
   }
 
@@ -251,7 +277,13 @@ export async function commitFormulaImport(batchId: string): Promise<CommitSummar
   };
 }
 
-async function importOneFormula(f: ParsedFormulaRow, importBatchId: string): Promise<void> {
+type ComponentRecord = Awaited<ReturnType<typeof prisma.component.create>>;
+
+async function importOneFormula(
+  f: ParsedFormulaRow,
+  importBatchId: string,
+  componentCache: Map<string, ComponentRecord>
+): Promise<void> {
   const product = await prisma.product.upsert({
     where: { code: f.productCode },
     update: { name: f.productName },
@@ -267,7 +299,7 @@ async function importOneFormula(f: ParsedFormulaRow, importBatchId: string): Pro
   // Un mismo color+volumen comercial puede tener más de una fórmula válida
   // (revisiones en el tiempo, distinta planta/receta) — confirmado por el
   // usuario: nunca se omite, todas quedan cargadas y seleccionables al calcular.
-  const baseComponent = await ensureComponent(f.baseCode, "BASE");
+  const baseComponent = await ensureComponent(f.baseCode, "BASE", componentCache);
 
   // Si el maestro de costos ya vinculó esta base a una Parte B (columna
   // A/B/M = "A" con "Codigo Parte B"), el producto es 2K — se infiere solo,
@@ -303,7 +335,7 @@ async function importOneFormula(f: ParsedFormulaRow, importBatchId: string): Pro
 
   let sortOrder = 1;
   for (const tint of f.concentrates) {
-    const tintComponent = await ensureComponent(tint.code, "CONCENTRATE");
+    const tintComponent = await ensureComponent(tint.code, "CONCENTRATE", componentCache);
     await prisma.formulaComponent.create({
       data: {
         formulaId: formula.id,
@@ -317,12 +349,19 @@ async function importOneFormula(f: ParsedFormulaRow, importBatchId: string): Pro
   }
 }
 
-async function ensureComponent(code: string, type: "BASE" | "CONCENTRATE" | "PART_B") {
+async function ensureComponent(code: string, type: "BASE" | "CONCENTRATE" | "PART_B", cache?: Map<string, ComponentRecord>) {
+  const cached = cache?.get(code);
+  if (cached) return cached;
+
   const existing = await prisma.component.findUnique({ where: { code } });
-  if (existing) return existing;
-  return prisma.component.create({
-    data: { code, description: `${code} (creado automáticamente desde importación de fórmulas)`, type, baseUnit: "L" },
-  });
+  const component =
+    existing ??
+    (await prisma.component.create({
+      data: { code, description: `${code} (creado automáticamente desde importación de fórmulas)`, type, baseUnit: "L" },
+    }));
+
+  cache?.set(code, component);
+  return component;
 }
 
 // ---------------------------------------------------------------------------
