@@ -1,6 +1,7 @@
 import Decimal from "decimal.js";
 import { cellText, cellNumber, type ParsedSheet } from "../lib/excel.js";
 import { isKnownUnit } from "../services/ValidationService.js";
+import { convertQuantity } from "../lib/units.js";
 import type { FormulaColumnTemplate, FormulaParseOutcome, ParsedFormulaRow, RowIssue } from "./types.js";
 import type { Unit } from "../lib/types.js";
 
@@ -142,12 +143,34 @@ export function parseGenericFormulaSheet(
       issues.push({ fileName, rowRef: g.colorCode, severity: "ERROR", message: "El color no tiene concentrados válidos." });
       continue;
     }
-    const tintTotalInBaseUnit = g.concentrates
-      .filter((c) => c.unit === g.baseUnit)
-      .reduce((acc, c) => acc.add(new Decimal(c.quantity)), new Decimal(0));
+    // A diferencia de un simple filtro por unidad igual a la de la base, un
+    // concentrado declarado en otra unidad de la MISMA familia (ej. base en L,
+    // concentrado en ML) se convierte en vez de excluirse silenciosamente del
+    // total — excluirlo subestimaba el volumen comercial inferido sin avisar.
+    const unconvertedTints: string[] = [];
+    const tintTotalInBaseUnit = g.concentrates.reduce((acc, c) => {
+      if (c.unit === g.baseUnit) return acc.add(new Decimal(c.quantity));
+      const converted = convertQuantity(new Decimal(c.quantity), c.unit, g.baseUnit);
+      if (converted.ok) return acc.add(converted.value);
+      unconvertedTints.push(c.code);
+      return acc;
+    }, new Decimal(0));
     const impliedVolume = new Decimal(g.baseQuantity).add(tintTotalInBaseUnit);
+    const commercialVolumeWasImplied = !g.commercialVolume;
     const commercialVolume = g.commercialVolume ?? impliedVolume.toString();
     const commercialVolumeUnit = g.commercialVolumeUnit ?? g.baseUnit;
+
+    const warnings: string[] = [];
+    if (commercialVolumeWasImplied) {
+      warnings.push(
+        "Volumen comercial no declarado en el archivo de origen: se calculó como cantidad de base + Σ concentrados (modelo 'completar a volumen'). Verifique este supuesto."
+      );
+    }
+    if (unconvertedTints.length > 0) {
+      warnings.push(
+        `No se pudo convertir a ${g.baseUnit} la unidad de los siguientes concentrados (requiere densidad, no declarada en el origen): ${unconvertedTints.join(", ")}. El volumen comercial calculado puede estar subestimado.`
+      );
+    }
 
     formulas.push({
       sourceFileName: fileName,
@@ -165,7 +188,7 @@ export function parseGenericFormulaSheet(
       batchVolumeUnit: g.baseUnit,
       commercialVolume,
       commercialVolumeUnit,
-      warnings: [],
+      warnings,
     });
   }
 

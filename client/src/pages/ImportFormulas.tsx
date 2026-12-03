@@ -97,6 +97,11 @@ export function ImportFormulas() {
   const [result, setResult] = useState<AggregatedResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Acumula los resultados de los lotes ya confirmados entre reintentos de
+  // commit() (ver más abajo): si falla a mitad de camino, lo ya importado no
+  // debe perderse del resumen final cuando el usuario reintenta y termina
+  // de confirmar los lotes que faltaban.
+  const cumulativeResultRef = useRef<AggregatedResult>({ imported: 0, skippedDuplicates: 0, rejected: 0, errorCount: 0, warningCount: 0 });
 
   function addFiles(list: FileList | null) {
     if (!list) return;
@@ -142,6 +147,7 @@ export function ImportFormulas() {
         setProgress({ phase: "analyze", processed, total: files.length });
       }
       setPreview(aggregated);
+      cumulativeResultRef.current = { imported: 0, skippedDuplicates: 0, rejected: 0, errorCount: 0, warningCount: 0 };
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo analizar los archivos. Intente de nuevo.");
     } finally {
@@ -153,31 +159,40 @@ export function ImportFormulas() {
     if (!preview) return;
     setBusy(true);
     setError(null);
-    setProgress({ phase: "commit", processed: 0, total: preview.batchIds.length });
+    // Copia local: cada lote ya confirmado se saca de aquí a medida que se
+    // procesa, y preview.batchIds se actualiza en paralelo — así, si falla
+    // uno a mitad de camino, un reintento retoma solo los que faltan en vez
+    // de volver a pegarle a lotes ya confirmados (y ya borrados del lado
+    // del servidor, que rechazarían el reintento con "lote no encontrado").
+    const remaining = [...preview.batchIds];
+    const total = remaining.length;
+    setProgress({ phase: "commit", processed: 0, total });
     try {
-      const aggregated: AggregatedResult = { imported: 0, skippedDuplicates: 0, rejected: 0, errorCount: 0, warningCount: 0 };
-      let processed = 0;
-      for (const batchId of preview.batchIds) {
+      while (remaining.length > 0) {
+        const batchId = remaining[0];
         const r = await api.imports.commitFormulas(batchId);
-        aggregated.imported += r.imported;
-        aggregated.skippedDuplicates += r.skippedDuplicates;
-        aggregated.rejected += r.rejected;
-        aggregated.errorCount += r.errorCount;
-        aggregated.warningCount += r.warningCount;
-        processed++;
-        setProgress({ phase: "commit", processed, total: preview.batchIds.length });
+        cumulativeResultRef.current.imported += r.imported;
+        cumulativeResultRef.current.skippedDuplicates += r.skippedDuplicates;
+        cumulativeResultRef.current.rejected += r.rejected;
+        cumulativeResultRef.current.errorCount += r.errorCount;
+        cumulativeResultRef.current.warningCount += r.warningCount;
+        remaining.shift();
+        setPreview((prev) => (prev ? { ...prev, batchIds: remaining } : prev));
+        setProgress({ phase: "commit", processed: total - remaining.length, total });
       }
-      setResult(aggregated);
+      setResult({ ...cumulativeResultRef.current });
       setPreview(null);
       setFiles([]);
       setDuplicateFilesSkipped(0);
+      cumulativeResultRef.current = { imported: 0, skippedDuplicates: 0, rejected: 0, errorCount: 0, warningCount: 0 };
     } catch (e) {
       // Si falla a mitad de lote, no se pierde lo ya confirmado: el preview
-      // queda intacto para poder reintentar el commit sin volver a analizar.
+      // queda con solo los lotes que faltan, para poder reintentar y
+      // retomar justo donde quedó en vez de repetir todo desde el principio.
       setError(
         e instanceof Error
-          ? `${e.message} Los archivos ya analizados no se perdieron — puede reintentar la importación.`
-          : "No se pudo completar la importación. Los archivos ya analizados no se perdieron — puede reintentar."
+          ? `${e.message} Los archivos ya confirmados no se perdieron — puede reintentar para continuar con el resto.`
+          : "No se pudo completar la importación. Los archivos ya confirmados no se perdieron — puede reintentar para continuar con el resto."
       );
     } finally {
       setBusy(false);
@@ -226,6 +241,10 @@ export function ImportFormulas() {
 
   const needsMapping = preview?.files.filter((f) => f.classification === "NEEDS_MAPPING") ?? [];
   const visibleFiles = preview?.files.slice(0, 200) ?? [];
+  // Confirmar con archivos que no están "OK" (NEEDS_MAPPING/FAILED) importaría
+  // silenciosamente de menos: ese archivo específico no aporta ninguna
+  // fórmula, pero el total del lote puede seguir siendo > 0 por los demás.
+  const hasBlockingFiles = preview?.files.some((f) => f.classification !== "OK") ?? false;
 
   return (
     <div className="space-y-4 max-w-5xl">
@@ -377,9 +396,15 @@ export function ImportFormulas() {
               completo.
             </p>
           )}
-          <button className="btn-primary mt-4" disabled={busy || preview.totals.formulas === 0} onClick={commit}>
+          <button className="btn-primary mt-4" disabled={busy || preview.totals.formulas === 0 || hasBlockingFiles} onClick={commit}>
             {busy && progress?.phase === "commit" ? `Importando... (${progress.processed}/${progress.total})` : "Confirmar importación"}
           </button>
+          {hasBlockingFiles && !busy && (
+            <p className="text-xs text-fuchsia mt-2">
+              Hay archivos que no están listos (requieren mapeo o fallaron al leerse) — corríjalos o quítelos de la selección y vuelva a
+              analizar antes de confirmar, para no perder sus datos sin aviso.
+            </p>
+          )}
           {busy && progress?.phase === "commit" && (
             <div className="mt-3 h-2 rounded-full bg-(--bg-app) overflow-hidden">
               <div className="h-full bg-navy transition-all" style={{ width: `${(progress.processed / progress.total) * 100}%` }} />
