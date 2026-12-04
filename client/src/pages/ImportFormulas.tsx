@@ -90,6 +90,11 @@ export function ImportFormulas() {
   const [globalMapping, setGlobalMapping] = useState<MappingState | null>(null);
   const [result, setResult] = useState<AggregatedResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Con lotes de miles de archivos, encontrar a mano los pocos que bloquean
+  // la confirmación en una tabla gigante es impracticable — este filtro deja
+  // ver solo esos, y "Quitar" los saca de la selección sin tener que volver
+  // a analizar todo el lote.
+  const [showOnlyBlocking, setShowOnlyBlocking] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   // Acumula los resultados de los lotes ya confirmados entre reintentos de
   // commit() (ver más abajo): si falla a mitad de camino, lo ya importado no
@@ -131,6 +136,7 @@ export function ImportFormulas() {
     });
     setPreview(null);
     setResult(null);
+    setShowOnlyBlocking(false);
     resetAnalyzeProgress();
   }
 
@@ -260,11 +266,37 @@ export function ImportFormulas() {
   }
 
   const needsMapping = preview?.files.filter((f) => f.classification === "NEEDS_MAPPING") ?? [];
-  const visibleFiles = preview?.files.slice(0, 200) ?? [];
   // Confirmar con archivos que no están "OK" (NEEDS_MAPPING/FAILED) importaría
   // silenciosamente de menos: ese archivo específico no aporta ninguna
   // fórmula, pero el total del lote puede seguir siendo > 0 por los demás.
-  const hasBlockingFiles = preview?.files.some((f) => f.classification !== "OK") ?? false;
+  const blockingFiles = preview?.files.filter((f) => f.classification !== "OK") ?? [];
+  const hasBlockingFiles = blockingFiles.length > 0;
+  const filteredFiles = showOnlyBlocking ? blockingFiles : (preview?.files ?? []);
+  const visibleFiles = filteredFiles.slice(0, 200);
+
+  // Saca un archivo de la selección y del preview ya analizado, sin tener que
+  // volver a analizar todo el lote: un archivo NEEDS_MAPPING/FAILED no aporta
+  // ninguna fórmula, así que quitarlo del lado del cliente es seguro — el
+  // lote ya enviado al servidor lo sigue teniendo, pero no importa nada por
+  // él (contribuye 0 fórmulas al commit).
+  function removeFileFromPreview(fileName: string) {
+    setFiles((prev) => prev.filter((f) => f.name !== fileName));
+    setPreview((prev) => {
+      if (!prev) return prev;
+      const removed = prev.files.find((f) => f.fileName === fileName);
+      if (!removed) return prev;
+      return {
+        ...prev,
+        files: prev.files.filter((f) => f.fileName !== fileName),
+        totals: {
+          files: prev.totals.files - 1,
+          formulas: prev.totals.formulas - removed.formulaCount,
+          errors: prev.totals.errors - removed.errors.length,
+          warnings: prev.totals.warnings - removed.warnings.length,
+        },
+      };
+    });
+  }
 
   return (
     <div className="space-y-4 max-w-5xl">
@@ -387,14 +419,23 @@ export function ImportFormulas() {
       {preview && (
         <div className="card p-5">
           <div className="panel-head">Vista previa</div>
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
             <p className="text-sm text-gray-dark">
               {preview.totals.formulas} fórmula(s) en {preview.totals.files} archivo(s) — {preview.totals.errors} error(es),{" "}
               {preview.totals.warnings} advertencia(s)
             </p>
-            <button className="btn-secondary text-xs" onClick={downloadErrorReport}>
-              Descargar reporte (errores y advertencias)
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                className={showOnlyBlocking ? "btn-primary text-xs" : "btn-secondary text-xs"}
+                disabled={!showOnlyBlocking && blockingFiles.length === 0}
+                onClick={() => setShowOnlyBlocking((v) => !v)}
+              >
+                {showOnlyBlocking ? "Mostrar todos" : `Mostrar solo con error (${blockingFiles.length})`}
+              </button>
+              <button className="btn-secondary text-xs" onClick={downloadErrorReport}>
+                Descargar reporte (errores y advertencias)
+              </button>
+            </div>
           </div>
           <table className="w-full text-sm">
             <thead>
@@ -403,7 +444,8 @@ export function ImportFormulas() {
                 <th className="py-1.5 pr-4">Estado</th>
                 <th className="py-1.5 pr-4">Colores</th>
                 <th className="py-1.5 pr-4">Errores</th>
-                <th className="py-1.5">Advertencias</th>
+                <th className="py-1.5 pr-4">Advertencias</th>
+                <th className="py-1.5"></th>
               </tr>
             </thead>
             <tbody>
@@ -417,16 +459,24 @@ export function ImportFormulas() {
                   </td>
                   <td className="py-1.5 pr-4">{f.colorCodes.join(", ") || "—"}</td>
                   <td className="py-1.5 pr-4 text-fuchsia text-xs">{f.errors.map((e) => e.message).join(" ")}</td>
-                  <td className="py-1.5 text-xs text-violet">{f.warnings.map((w) => w.message).join(" ")}</td>
+                  <td className="py-1.5 pr-4 text-xs text-violet">{f.warnings.map((w) => w.message).join(" ")}</td>
+                  <td className="py-1.5 text-right">
+                    <button className="text-fuchsia text-xs shrink-0" onClick={() => removeFileFromPreview(f.fileName)}>
+                      Quitar
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          {preview.files.length > visibleFiles.length && (
+          {filteredFiles.length > visibleFiles.length && (
             <p className="text-xs text-gray-dark mt-2">
-              Mostrando los primeros {visibleFiles.length} de {preview.files.length} archivos. Descargue el reporte CSV para ver el detalle
-              completo.
+              Mostrando los primeros {visibleFiles.length} de {filteredFiles.length} archivos
+              {showOnlyBlocking ? " con error" : ""}. Descargue el reporte CSV para ver el detalle completo.
             </p>
+          )}
+          {showOnlyBlocking && blockingFiles.length === 0 && (
+            <p className="text-xs text-purple mt-2">No quedan archivos con error.</p>
           )}
           <button className="btn-primary mt-4" disabled={busy || preview.totals.formulas === 0 || hasBlockingFiles} onClick={commit}>
             {busy && progress?.phase === "commit" ? `Importando... (${progress.processed}/${progress.total})` : "Confirmar importación"}
