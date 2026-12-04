@@ -72,7 +72,17 @@ Con un lote real de ~2800 archivos en producción, "Analizar archivos" venía fa
 - `.badge` pasó de pill completa (`border-radius: 999px`) a `border-radius: 6px` — no todo tiene que ser una pastilla.
 - Dashboard: la grilla de 7 stat-cards iguales se reemplazo por 4 compactas (Productos/Colores/Fórmulas/Última actualización) + una línea de texto chico con los 3 datos secundarios (2K/Bases/Concentrados) + el gráfico de crecimiento a ancho completo — variar los tamaños en vez de cards idénticas en fila.
 - **Pendiente, no implementado**: la idea de mostrar muestras de color reales (chips) junto a cada producto/color se descartó para esta vuelta porque el modelo `Color` en `schema.prisma` no guarda ningún valor hex/RGB, solo `code`/`name`/`standard` (ej. "RAL 5015") — implementarlo de verdad requeriría agregar un campo de color a la base y al flujo de importación, no es un cambio de estilo. Si se quiere en el futuro, hay que arrancar por ahí.
-- Lo que **no cambió** desde Hull & Oxide: sin logos de AkzoNobel/International (wordmark propio "Chromascan"), `.panel-head` para sub-encabezados (no `.section-bar`), sin `border-l-4` en cards de alerta, nombres de producto en sentence case.
+- Lo que **no cambió** desde Hull & Oxide: sin logos de AkzoNobel/International **en la app** (wordmark propio "Chromascan") — única excepción: la planilla Excel exportada de la Lista de Costos (ver sección siguiente), `.panel-head` para sub-encabezados (no `.section-bar`), sin `border-l-4` en cards de alerta, nombres de producto en sentence case.
+
+## Planilla Excel de la Lista de Costos (2026-12-04)
+
+Pedido explícito del usuario: el Excel que exporta "Lista de Costos" (`GET /api/calculations/export/xlsx`) sale con formato de presentación, armado en `server/src/lib/costListWorkbook.ts` con **ExcelJS** (SheetJS, que se sigue usando para *leer* archivos de importación, no soporta estilos ni imágenes en su versión gratuita).
+
+- Sin líneas de cuadrícula; **logo de International** arriba a la izquierda (`server/assets/international-logo.png`, copiado al contenedor por una línea `COPY ... ./assets` en el `Dockerfile` — si se mueve el logo, actualizar las dos cosas); 3 filas libres entre el logo y la tabla; columna A angosta y vacía como margen izquierdo.
+- Encabezados en negrita con fondo gris claro (`#E7E6E6`) y línea inferior gris; filas de datos de 22pt (encabezado 30pt); anchos de columna calculados según el texto más largo.
+- Montos guardados como **números reales** con formato (`0.00`, `0.0000`, `0.00%`), no como texto, para que Excel pueda sumar y ordenar; la fecha como fecha (`dd/mm/yyyy hh:mm`).
+- Impresión: horizontal y ajustada al ancho de una hoja.
+- El logo en el Excel **no** habilita logos dentro de la app: esa regla de Hull & Oxide/Taller Claro sigue vigente.
 
 ## Identidad visual — "Night Shift" (2026-12-01, vigente menos de 24hs, reemplazada por Taller Claro)
 

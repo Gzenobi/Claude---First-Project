@@ -1,6 +1,6 @@
 import { Router } from "express";
 import Decimal from "decimal.js";
-import * as XLSX from "xlsx";
+import { buildCostListWorkbook, type CostListCell, type CostListColumn } from "../lib/costListWorkbook.js";
 import { prisma } from "../db.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { getFormulaBreakdown } from "../services/FormulaService.js";
@@ -219,34 +219,46 @@ calculationsRouter.get(
   "/export/xlsx",
   asyncHandler(async (_req, res) => {
     const calcs = await prisma.calculation.findMany({ include: { product: true, color: true, formula: true }, orderBy: { createdAt: "desc" } });
-    const rows = calcs.map((c) => ({
-      Producto: c.product.name,
-      "Código Producto": c.product.code,
-      Color: c.color.name ?? "",
-      "Código Color": c.color.code,
-      Tipo: c.product.kind,
-      "Tamaño Conjunto": `${c.formula.commercialVolume.toString()} ${c.formula.commercialVolumeUnit}`,
-      "Costo Base": fmtTotal(c.baseCost),
-      "Costo Concentrados": fmtTotal(c.concentrateCost),
-      "Costo Parte B": fmtTotal(c.partBCost),
-      "Costo Total": fmtTotal(c.totalCostPerSet),
-      "Costo/L": fmtUnitCost(c.costPerLiter),
-      "Contribución": fmtPct(c.contributionPct),
-      "Precio Sugerido/L": fmtUnitCost(c.sellingPricePerLiter),
-      "Precio Sugerido/Conjunto": fmtTotal(c.sellingPricePerSet),
-      Moneda: c.currency,
-      "Fecha de Cálculo": c.createdAt.toISOString(),
-    }));
-    const wb = XLSX.utils.book_new();
-    const ws = XLSX.utils.json_to_sheet(rows);
-    XLSX.utils.book_append_sheet(wb, ws, "Lista de Costos");
-    const meta = XLSX.utils.aoa_to_sheet([
-      ["Calculadora de Costos de Colores"],
-      ["International Paint | Costing & Pricing Tool"],
-      ["Generado el", new Date().toLocaleString("es-AR")],
+    // Montos como números reales (no texto) para que Excel pueda sumar/ordenar;
+    // el redondeo de presentación es el mismo de exportFormat.
+    const num = (s: string) => (s === "" ? null : Number(s));
+    const columns: CostListColumn[] = [
+      { header: "Producto" },
+      { header: "Código Producto" },
+      { header: "Color" },
+      { header: "Código Color" },
+      { header: "Tipo" },
+      { header: "Tamaño Conjunto" },
+      { header: "Costo Base", numFmt: "0.00" },
+      { header: "Costo Concentrados", numFmt: "0.00" },
+      { header: "Costo Parte B", numFmt: "0.00" },
+      { header: "Costo Total", numFmt: "0.00" },
+      { header: "Costo/L", numFmt: "0.0000" },
+      { header: "Contribución", numFmt: "0.00%" },
+      { header: "Precio Sugerido/L", numFmt: "0.0000" },
+      { header: "Precio Sugerido/Conjunto", numFmt: "0.00" },
+      { header: "Moneda" },
+      { header: "Fecha de Cálculo", numFmt: "dd/mm/yyyy hh:mm" },
+    ];
+    const rows: CostListCell[][] = calcs.map((c) => [
+      c.product.name,
+      c.product.code,
+      c.color.name ?? "",
+      c.color.code,
+      c.product.kind,
+      `${c.formula.commercialVolume.toString()} ${c.formula.commercialVolumeUnit}`,
+      num(fmtTotal(c.baseCost)),
+      num(fmtTotal(c.concentrateCost)),
+      num(fmtTotal(c.partBCost)),
+      num(fmtTotal(c.totalCostPerSet)),
+      num(fmtUnitCost(c.costPerLiter)),
+      c.contributionPct === null ? null : c.contributionPct.toNumber(),
+      num(fmtUnitCost(c.sellingPricePerLiter)),
+      num(fmtTotal(c.sellingPricePerSet)),
+      c.currency,
+      c.createdAt,
     ]);
-    XLSX.utils.book_append_sheet(wb, meta, "Info");
-    const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+    const buffer = await buildCostListWorkbook(columns, rows, new Date());
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.setHeader("Content-Disposition", `attachment; filename="lista-de-costos-${Date.now()}.xlsx"`);
     res.send(buffer);
