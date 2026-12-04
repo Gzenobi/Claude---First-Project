@@ -1,10 +1,6 @@
 import { Router } from "express";
 import Decimal from "decimal.js";
-import * as XLSX from "xlsx";
-import ExcelJS from "exceljs";
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { buildCostListWorkbook, type CostListCell, type CostListColumn } from "../lib/costListWorkbook.js";
 import { prisma } from "../db.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { getFormulaBreakdown } from "../services/FormulaService.js";
@@ -12,11 +8,6 @@ import { priceFromCost } from "../services/PricingService.js";
 import { fmtTotal, fmtUnitCost, fmtPct } from "../lib/exportFormat.js";
 
 export const calculationsRouter = Router();
-
-// Resuelve tanto en dev (tsx corriendo directo desde src/) como en producción
-// (compilado a dist/, con el logo copiado ahí por el script "build" — ver
-// package.json) porque toma la ubicación real del módulo en ejecución.
-const LOGO_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), "../assets/international-logo.png");
 
 calculationsRouter.get(
   "/",
@@ -224,104 +215,50 @@ calculationsRouter.get(
   })
 );
 
-// Fila 1 de la tabla real (después del espacio en blanco de arriba) y
-// columna 1 de datos (después de la columna en blanco de la izquierda) —
-// todo el layout se calcula a partir de estas dos constantes.
-const TABLE_TOP_ROW = 4; // 3 filas en blanco arriba (1-3) + logo
-const TABLE_LEFT_COL = 2; // columna A en blanco a la izquierda
-
-const EXPORT_COLUMNS = [
-  { header: "Producto", key: "producto" },
-  { header: "Código Producto", key: "codigoProducto" },
-  { header: "Color", key: "color" },
-  { header: "Código Color", key: "codigoColor" },
-  { header: "Tipo", key: "tipo" },
-  { header: "Tamaño Conjunto", key: "tamanoConjunto" },
-  { header: "Costo Base", key: "costoBase" },
-  { header: "Costo Concentrados", key: "costoConcentrados" },
-  { header: "Costo Parte B", key: "costoParteB" },
-  { header: "Costo Total", key: "costoTotal" },
-  { header: "Costo/L", key: "costoPorLitro" },
-  { header: "Contribución", key: "contribucion" },
-  { header: "Precio Sugerido/L", key: "precioSugeridoPorLitro" },
-  { header: "Precio Sugerido/Conjunto", key: "precioSugeridoConjunto" },
-  { header: "Moneda", key: "moneda" },
-  { header: "Fecha de Cálculo", key: "fechaCalculo" },
-] as const;
-
 calculationsRouter.get(
   "/export/xlsx",
   asyncHandler(async (_req, res) => {
     const calcs = await prisma.calculation.findMany({ include: { product: true, color: true, formula: true }, orderBy: { createdAt: "desc" } });
-    const rows = calcs.map((c) => [
+    // Montos como números reales (no texto) para que Excel pueda sumar/ordenar;
+    // el redondeo de presentación es el mismo de exportFormat.
+    const num = (s: string) => (s === "" ? null : Number(s));
+    const columns: CostListColumn[] = [
+      { header: "Producto" },
+      { header: "Código Producto" },
+      { header: "Color" },
+      { header: "Código Color" },
+      { header: "Tipo" },
+      { header: "Tamaño Conjunto" },
+      { header: "Costo Base", numFmt: "0.00" },
+      { header: "Costo Concentrados", numFmt: "0.00" },
+      { header: "Costo Parte B", numFmt: "0.00" },
+      { header: "Costo Total", numFmt: "0.00" },
+      { header: "Costo/L", numFmt: "0.0000" },
+      { header: "Contribución", numFmt: "0.00%" },
+      { header: "Precio Sugerido/L", numFmt: "0.0000" },
+      { header: "Precio Sugerido/Conjunto", numFmt: "0.00" },
+      { header: "Moneda" },
+      { header: "Fecha de Cálculo", numFmt: "dd/mm/yyyy hh:mm" },
+    ];
+    const rows: CostListCell[][] = calcs.map((c) => [
       c.product.name,
       c.product.code,
       c.color.name ?? "",
       c.color.code,
       c.product.kind,
       `${c.formula.commercialVolume.toString()} ${c.formula.commercialVolumeUnit}`,
-      fmtTotal(c.baseCost),
-      fmtTotal(c.concentrateCost),
-      fmtTotal(c.partBCost),
-      fmtTotal(c.totalCostPerSet),
-      fmtUnitCost(c.costPerLiter),
-      fmtPct(c.contributionPct),
-      fmtUnitCost(c.sellingPricePerLiter),
-      fmtTotal(c.sellingPricePerSet),
+      num(fmtTotal(c.baseCost)),
+      num(fmtTotal(c.concentrateCost)),
+      num(fmtTotal(c.partBCost)),
+      num(fmtTotal(c.totalCostPerSet)),
+      num(fmtUnitCost(c.costPerLiter)),
+      c.contributionPct === null ? null : c.contributionPct.toNumber(),
+      num(fmtUnitCost(c.sellingPricePerLiter)),
+      num(fmtTotal(c.sellingPricePerSet)),
       c.currency,
-      c.createdAt.toLocaleString("es-AR"),
+      c.createdAt,
     ]);
-
-    const workbook = new ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet("Lista de Costos", { views: [{ showGridLines: false }] });
-
-    // Apaisado + ajustado al ancho de página: con 16 columnas, en vertical
-    // Excel las reparte en varias páginas al imprimir/exportar a PDF — en
-    // apaisado y escaladas a 1 página de ancho entran todas juntas.
-    sheet.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
-
-    // Columna A angosta como margen izquierdo de la tabla.
-    sheet.getColumn(1).width = 3;
-
-    // Cast: desajuste de tipos entre @types/node y las definiciones de
-    // exceljs para Buffer (no un problema real en tiempo de ejecución).
-    const logoId = workbook.addImage({ buffer: readFileSync(LOGO_PATH) as unknown as ExcelJS.Buffer, extension: "png" });
-    sheet.addImage(logoId, { tl: { col: 1, row: 0.15 }, ext: { width: 124, height: 49 } });
-    for (let r = 1; r < TABLE_TOP_ROW; r++) sheet.getRow(r).height = 20;
-
-    const headerRow = sheet.getRow(TABLE_TOP_ROW);
-    EXPORT_COLUMNS.forEach((col, i) => {
-      const cell = headerRow.getCell(TABLE_LEFT_COL + i);
-      cell.value = col.header;
-      cell.font = { bold: true };
-      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE4E4E4" } };
-      cell.border = { bottom: { style: "medium", color: { argb: "FF999999" } } };
-      cell.alignment = { vertical: "middle" };
-    });
-    headerRow.height = 24;
-
-    rows.forEach((row, rIdx) => {
-      const sheetRow = sheet.getRow(TABLE_TOP_ROW + 1 + rIdx);
-      row.forEach((value, cIdx) => {
-        sheetRow.getCell(TABLE_LEFT_COL + cIdx).value = value;
-      });
-      sheetRow.height = 20; // más aire entre líneas que el alto por defecto (~15)
-    });
-
-    // Ancho de columna ajustado al contenido más largo (header o datos), con
-    // un mínimo/máximo razonable para que ninguna quede ilegible ni enorme.
-    EXPORT_COLUMNS.forEach((col, i) => {
-      const colIndex = TABLE_LEFT_COL + i;
-      const longest = Math.max(col.header.length, ...rows.map((r) => String(r[i] ?? "").length));
-      sheet.getColumn(colIndex).width = Math.min(Math.max(longest + 2, 10), 40);
-    });
-
-    const metaSheet = workbook.addWorksheet("Info", { views: [{ showGridLines: false }] });
-    metaSheet.addRow(["Calculadora de Costos de Colores"]).font = { bold: true };
-    metaSheet.addRow(["International Paint | Costing & Pricing Tool"]);
-    metaSheet.addRow(["Generado el", new Date().toLocaleString("es-AR")]);
-
-    const buffer = await workbook.xlsx.writeBuffer();
+    const buffer = await buildCostListWorkbook(columns, rows, new Date());
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.setHeader("Content-Disposition", `attachment; filename="lista-de-costos-${Date.now()}.xlsx"`);
     res.send(buffer);
