@@ -26,6 +26,7 @@ ENV NODE_ENV=production
 COPY --from=server-build /app/server/node_modules ./node_modules
 COPY --from=server-build /app/server/dist ./dist
 COPY --from=server-build /app/server/prisma ./prisma
+COPY --from=server-build /app/server/assets ./assets
 COPY --from=server-build /app/server/package*.json ./
 COPY --from=client-build /app/client/dist ../client/dist
 
