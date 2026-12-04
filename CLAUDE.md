@@ -28,6 +28,32 @@ Estas son decisiones que el usuario (Gabriel) ya tomó. No volver a preguntarlas
 - **Bug relacionado, también corregido**: `analyze()`/`commit()` en `ImportFormulas.tsx` e `ImportCosts.tsx` no tenían `catch` (solo `try/finally`), así que cualquier error — incluido el de "lote expirado" de arriba — quedaba en silencio: la pantalla volvía a verse "normal" sin mensaje y sin haber importado nada. Ahora ambos muestran un cartel de error visible.
 - Mejoras de performance aplicadas al mismo tiempo en `ImportService.ts` (no relacionadas a este bug puntual, pero relevantes para lotes grandes contra Supabase desde Render, donde la latencia real de red expone problemas invisibles en el Postgres local de desarrollo): la detección de colores duplicados en el preview pasó de una consulta por fórmula a una sola consulta por lote; el registro de advertencias/errores del commit pasó de una escritura por fila a un solo `createMany`; se agregó un caché de componentes (bases/concentrados) por commit para no re-consultar/crear el mismo código repetido entre fórmulas.
 
+## Importación: revisión completa tras "presenta muchas fallas" (2026-12-03)
+
+Después del fix de persistencia de `PendingImportBatch` (arriba), el usuario pidió una revisión completa del pipeline de importación con `/code-review` (nivel alto, 8 ángulos + verificación). Confirmó 10 bugs reales, todos corregidos en el mismo commit:
+
+- **Clasificación "OK" con 0 filas y error real**: un archivo con formato reconocido pero que no produjo ninguna fórmula/fila junto con un error real (ej. falta una etiqueta/columna requerida) mostraba badge verde "Listo" sin haber importado nada. Ahora se clasifica `FAILED` (`previewFormulaImport`/`previewCostImport` en `ImportService.ts`).
+- **Archivo no reconocido no bloqueaba el commit**: pasó de severidad WARNING a ERROR, y el frontend (`ImportFormulas.tsx`/`ImportCosts.tsx`) ahora deshabilita "Confirmar importación" si **algún** archivo no está `OK` (antes solo miraba el total de fórmulas/filas del lote completo).
+- **Commit sin lock**: doble click o un reintento mientras el primer commit seguía corriendo podían duplicar todo el lote. `pendingBatches` pasó de `get()`+`delete()` al final a un `claim()` atómico (`prisma.pendingImportBatch.delete` al principio) — verificado disparando dos commits concurrentes al mismo batch: uno importa, el otro recibe "no encontrado" en vez de reimportar.
+- **`ensureComponent`**: ya no reusa silenciosamente un componente existente de otro `type` (BASE/CONCENTRATE/PART_B) — tira error claro. El `findUnique`+`create` (no atómico) ahora recupera de la carrera de unique-constraint en vez de fallar la fórmula.
+- **Commit de fórmulas resumible**: si falla a mitad de un lote con varios *chunks* (>20 archivos), antes el reintento volvía a pegarle a los chunks ya confirmados (y ya borrados) y se trababa. Ahora `ImportFormulas.tsx` sigue solo con los chunks pendientes.
+- **`commitCostImport` sin catch por fila**: una fila mala abortaba todo el commit sin transacción, y un reintento duplicaba los `ComponentCost` ya escritos. Ahora cada fila tiene su propio try/catch, igual que `commitFormulaImport`.
+- **Import de costos nunca recibió el fix de N+1** que sí se aplicó a fórmulas: `previewCostImport` hacía un `findUnique` por fila, `commitCostImport` resolvía vínculos Parte B uno por uno. Ahora todo se batchea (una sola consulta para el lote).
+- **`genericFormulaParser`** (formato no-Chromascan, mapeado a mano): el volumen comercial inferido excluía silenciosamente concentrados en otra unidad que la base (ej. base en L, tint en ML) en vez de convertir, y nunca avisaba que el volumen era una suposición — violaba la regla de "nunca inventar datos" sin dar aviso. Ahora convierte con `lib/units.ts` y agrega warning.
+- **`multer` en memoria**: hasta 500 archivos × 15MB = ~7.5GB posibles en RAM de un request, vs. los ~512MB del free tier de Render. Pasó a `diskStorage` (los archivos se escriben a disco durante la subida, se leen de a uno en el handler y se borran después).
+
+Los 10 quedaron verificados con `tsc`, la suite de tests, build de producción, y pruebas reales contra el sandbox (incluyendo forzar la carrera de doble commit y confirmar que no duplica).
+
+## Importación: lotes grandes (miles de archivos) — reintento automático + análisis resumible (2026-12-03)
+
+Con un lote real de ~2800 archivos en producción, "Analizar archivos" venía fallando con "Failed to fetch" a mitad de camino, repetidamente, perdiendo todo el progreso cada vez (confirmado en Supabase: 512 `PendingImportBatch` de tipo FORMULAS acumulados de intentos fallidos a lo largo de varias horas, en tandas de ~2-3s entre sí que cortaban siempre a los pocos minutos — consistente con el cliente mandando los ~20 archivos por chunk uno atrás del otro y algún chunk fallando en el medio).
+
+- **No se pudo reproducir una fuga de memoria en el sandbox**: se probó con hasta 1400 copias de un archivo real, en chunks de 20 (70 requests), con el heap de Node limitado a ~460MB (similar al límite de Render) — la memoria se estabiliza en ~157MB y no crece sin límite, ni se cayó el proceso. El causante real es más probablemente de la red/infra específica de producción (Render ↔ Supabase vía el Session pooler) que no se puede reproducir desde el sandbox (sin salida a `onrender.com`).
+- **Fix aplicado, independiente de la causa exacta**: `client/src/api.ts`'s `req()` ahora reintenta automáticamente (hasta 2 veces, con backoff de 1s/2s) solo errores de **red reales** (`TypeError` — "Failed to fetch"/"NetworkError"/"Load failed", el fetch nunca llegó a tener respuesta), nunca errores de aplicación (4xx/5xx ya respondidos). Es seguro incluso para el commit (que escribe en la base) porque el `claim()` atómico del lote (ver más arriba) hace que un reintento sobre un commit que en realidad ya se había procesado reciba "lote no encontrado" en vez de reimportar.
+- **`analyze()` en `ImportFormulas.tsx` ahora es resumible**, igual que ya lo era `commit()`: si se agotan los reintentos automáticos y un chunk falla igual, el preview ya analizado no se pierde — el botón pasa a decir "Continuar análisis (retomar donde quedó)" y el próximo click retoma solo los archivos pendientes, nunca vuelve a mandar los chunks ya confirmados. Verificado con Playwright forzando que un chunk agote los 3 intentos (1 inicial + 2 reintentos) y confirmando que el reintento manual solo reprocesa los chunks que faltaban.
+- Se limpiaron a mano los 512 `PendingImportBatch` huérfanos en producción (se habrían purgado solos a las 48hs, pero no había motivo para esperar).
+- **Si el problema persiste** incluso con reintento + resumibilidad (o sea, sigue fallando repetidamente y el usuario tiene que clickear "Continuar" muchas veces), el próximo paso sería investigar el pooler de Supabase bajo carga sostenida de requests secuenciales rápidos (cada chunk hace varias queries) — no se pudo descartar ni confirmar desde este sandbox.
+
 ## Identidad visual — "Taller Claro" (2026-12-02, reemplaza Night Shift)
 
 **DECISIÓN ACTUALIZADA**: Night Shift (2026-12-01) duró menos de 24hs — el usuario pidió volver a un **estilo claro**, con una auditoría tipo `/unslop` de por medio. Resultado: paleta clara cálida ("ficha técnica de laboratorio") con un único acento, y ese acento es el **Navy oficial de AkzoNobel (`#005192`)** — pedido explícito del usuario, que marca un cambio de rumbo respecto a la decisión de octubre de "salgamos del branding de AKZO" (ver Hull & Oxide abajo). Esto **no es volver al branding AkzoNobel completo**: siguen sin reintroducirse los logos oficiales ni el manual de marca entero, solo el navy y el sky como colores.
@@ -97,6 +123,11 @@ Reglas ya confirmadas, válidas para toda fusión futura de variantes equivalent
 - **Toda decisión nueva del usuario se registra en los dos lugares**: en este `CLAUDE.md` (reglas que Claude tiene que aplicar) y como nota en `docs/Decisiones/` (historial legible para el usuario, con fecha y motivo). Si una decisión reemplaza a otra, marcar la nota vieja `estado: reemplazada` y enlazar la nueva.
 - Pendientes que surjan en la conversación (preguntas sin responder, tareas a futuro) → nota en `docs/Pendientes/`. Cuando se resuelven, pasar a `estado: Hecho` en vez de borrar la nota.
 - Los archivos locales de Obsidian (`docs/.obsidian/workspace*.json`, caché, `.trash/`) están en `.gitignore`.
+
+## Skill Ponytail (2026-12-02)
+
+- Las 6 skills de Ponytail (`DietrichGebert/ponytail`, MIT) están copiadas en `.claude/skills/ponytail*`. Solo los `SKILL.md`, **sin los hooks** del plugin: no se activa sola, se usa a pedido con `/ponytail` (y `/ponytail-review`, `/ponytail-audit`, etc.).
+- Para actualizarla: volver a copiar `skills/*/SKILL.md` desde el repo oficial, leyéndolos antes.
 
 ## Pendiente sin resolver
 

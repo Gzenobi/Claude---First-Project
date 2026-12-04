@@ -37,12 +37,28 @@ export function ImportCosts() {
   const [result, setResult] = useState<Awaited<ReturnType<typeof api.imports.commitCosts>> | null>(null);
   const [costSource, setCostSource] = useState<"CKM3_USD_LTR" | "COSTO_UNIDAD">("CKM3_USD_LTR");
   const [error, setError] = useState<string | null>(null);
+  const [duplicateFilesSkipped, setDuplicateFilesSkipped] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   function addFiles(list: FileList | null) {
     if (!list) return;
-    const valid = Array.from(list).filter((f) => /\.(xlsx|xls)$/i.test(f.name));
-    setFiles((prev) => [...prev, ...valid]);
+    const incoming = Array.from(list).filter((f) => /\.(xlsx|xls)$/i.test(f.name));
+    setFiles((prev) => {
+      const existingKeys = new Set(prev.map((f) => `${f.name}::${f.size}`));
+      const toAdd: File[] = [];
+      let dup = 0;
+      for (const f of incoming) {
+        const key = `${f.name}::${f.size}`;
+        if (existingKeys.has(key)) {
+          dup++;
+          continue;
+        }
+        existingKeys.add(key);
+        toAdd.push(f);
+      }
+      if (dup > 0) setDuplicateFilesSkipped((d) => d + dup);
+      return [...prev, ...toAdd];
+    });
     setPreview(null);
     setResult(null);
   }
@@ -87,6 +103,7 @@ export function ImportCosts() {
       setResult(await api.imports.commitCosts(preview.batchId, versionLabel || `Importación ${new Date().toLocaleString("es-AR")}`));
       setPreview(null);
       setFiles([]);
+      setDuplicateFilesSkipped(0);
     } catch (e) {
       setError(
         e instanceof Error
@@ -99,6 +116,10 @@ export function ImportCosts() {
   }
 
   const needsMapping = preview?.files.filter((f) => f.classification === "NEEDS_MAPPING") ?? [];
+  // Sin esto, confirmar con todas las filas rechazadas o todos los archivos
+  // sin mapear producía un commit "exitoso" pero completamente vacío, sin
+  // ningún aviso.
+  const hasBlockingFiles = preview?.files.some((f) => f.classification !== "OK") ?? false;
 
   return (
     <div className="space-y-4 max-w-5xl">
@@ -126,7 +147,12 @@ export function ImportCosts() {
           Seleccionar archivo
         </button>
         <input ref={inputRef} type="file" multiple accept=".xlsx,.xls" className="hidden" onChange={(e) => addFiles(e.target.files)} />
-        {files.length > 0 && <p className="text-sm mt-3">{files.length} archivo(s) seleccionado(s)</p>}
+        {files.length > 0 && (
+          <p className="text-sm mt-3">
+            {files.length} archivo(s) seleccionado(s)
+            {duplicateFilesSkipped > 0 && <span className="text-gray-dark"> · {duplicateFilesSkipped} duplicado(s) omitido(s)</span>}
+          </p>
+        )}
       </div>
 
       {error && (
@@ -227,10 +253,19 @@ export function ImportCosts() {
           </table>
           <div className="flex items-center gap-3">
             <input className="input" aria-label="Etiqueta de esta versión de costos (opcional)" placeholder="Etiqueta de esta versión de costos (opcional)" value={versionLabel} onChange={(e) => setVersionLabel(e.target.value)} />
-            <button className="btn-primary" disabled={busy} onClick={commit}>
+            <button className="btn-primary" disabled={busy || preview.rows.length === 0 || hasBlockingFiles} onClick={commit}>
               {busy ? "Importando..." : "Confirmar importación"}
             </button>
           </div>
+          {hasBlockingFiles && !busy && (
+            <p className="text-xs text-fuchsia mt-2">
+              Hay archivos que no están listos (requieren mapeo o fallaron al leerse) — corríjalos o quítelos de la selección y vuelva a
+              analizar antes de confirmar, para no perder sus datos sin aviso.
+            </p>
+          )}
+          {!hasBlockingFiles && preview.rows.length === 0 && !busy && (
+            <p className="text-xs text-violet mt-2">No hay filas para importar en este lote.</p>
+          )}
         </div>
       )}
 

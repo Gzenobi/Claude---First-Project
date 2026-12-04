@@ -1,5 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
+import { readFile, unlink } from "fs/promises";
+import os from "os";
 import { prisma } from "../db.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import {
@@ -16,7 +18,26 @@ const MAX_FILE_MB = 15;
 // soportar importaciones masivas de cientos/miles de fórmulas con progreso
 // visible; cada request individual queda acotado, pero el límite de "files"
 // se deja holgado por si el cliente envía lotes más grandes.
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE_MB * 1024 * 1024, files: 500 } });
+//
+// diskStorage (no memoryStorage): con 500 archivos de hasta 15MB cada uno,
+// mantenerlos todos en RAM a la vez durante la subida podría llegar a ~7.5GB
+// — muy por encima de los ~512MB del free tier de Render. Con diskStorage el
+// multipart se escribe a disco a medida que llega, y el handler lee cada
+// archivo del disco uno a la vez (ver `readUploadedFiles` abajo) en vez de
+// tenerlos todos en memoria simultáneamente.
+const upload = multer({ storage: multer.diskStorage({ destination: os.tmpdir() }), limits: { fileSize: MAX_FILE_MB * 1024 * 1024, files: 500 } });
+
+async function readUploadedFiles(files: Express.Multer.File[]): Promise<{ name: string; buffer: Buffer }[]> {
+  try {
+    const result: { name: string; buffer: Buffer }[] = [];
+    for (const f of files) {
+      result.push({ name: f.originalname, buffer: await readFile(f.path) });
+    }
+    return result;
+  } finally {
+    await Promise.all(files.map((f) => unlink(f.path).catch(() => {})));
+  }
+}
 
 importsRouter.post(
   "/formulas/preview",
@@ -29,11 +50,7 @@ importsRouter.post(
     }
     const templates = req.body.templates ? JSON.parse(req.body.templates) : {};
     const defaultTemplate = req.body.defaultTemplate ? JSON.parse(req.body.defaultTemplate) : undefined;
-    const preview = await previewFormulaImport(
-      files.map((f) => ({ name: f.originalname, buffer: f.buffer })),
-      templates,
-      defaultTemplate
-    );
+    const preview = await previewFormulaImport(await readUploadedFiles(files), templates, defaultTemplate);
     res.json(preview);
   })
 );
@@ -58,11 +75,7 @@ importsRouter.post(
     }
     const templates = req.body.templates ? JSON.parse(req.body.templates) : {};
     const sapCostSources = req.body.sapCostSources ? JSON.parse(req.body.sapCostSources) : {};
-    const preview = await previewCostImport(
-      files.map((f) => ({ name: f.originalname, buffer: f.buffer })),
-      templates,
-      sapCostSources
-    );
+    const preview = await previewCostImport(await readUploadedFiles(files), templates, sapCostSources);
     res.json(preview);
   })
 );

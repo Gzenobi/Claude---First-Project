@@ -1,16 +1,38 @@
 const BASE = "/api";
 
-async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, {
-    ...init,
-    headers: init?.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json", ...init.headers } : init?.headers,
-  });
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error(body.error ?? `Error ${res.status}`);
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Reintenta solo fallas de RED reales (fetch nunca llegó a recibir respuesta
+// — "Failed to fetch"/"NetworkError"/"Load failed", que el navegador reporta
+// como TypeError): un blip transitorio de conexión, o el servidor
+// reiniciándose a mitad de una tanda larga de requests (ej. importar miles
+// de archivos en lotes). Nunca reintenta un error de aplicación (4xx/5xx con
+// body ya parseado) — eso sí llegó al servidor y se procesó, reintentarlo
+// sería repetir la operación, no recuperar una conexión perdida. Es seguro
+// incluso para POSTs que escriben (como confirmar una importación) porque
+// ImportService.ts reclama el lote de forma atómica: un reintento sobre un
+// commit que en realidad ya se había procesado recibe "lote no encontrado"
+// en vez de volver a importar todo.
+async function req<T>(path: string, init?: RequestInit, retries = 2): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(`${BASE}${path}`, {
+        ...init,
+        headers: init?.body && !(init.body instanceof FormData) ? { "Content-Type": "application/json", ...init.headers } : init?.headers,
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({ error: res.statusText }));
+        throw new Error(body.error ?? `Error ${res.status}`);
+      }
+      if (res.status === 204) return undefined as T;
+      return res.json();
+    } catch (e) {
+      if (!(e instanceof TypeError) || attempt >= retries) throw e;
+      await sleep(1000 * (attempt + 1));
+    }
   }
-  if (res.status === 204) return undefined as T;
-  return res.json();
 }
 
 export interface Product {
