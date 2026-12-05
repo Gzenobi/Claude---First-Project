@@ -479,7 +479,7 @@ export function ImportFormulas() {
             <p className="text-xs text-purple mt-2">No quedan archivos con error.</p>
           )}
           <button className="btn-primary mt-4" disabled={busy || preview.totals.formulas === 0 || hasBlockingFiles} onClick={commit}>
-            {busy && progress?.phase === "commit" ? `Importando... (${progress.processed}/${progress.total})` : "Confirmar importación"}
+            {busy && progress?.phase === "commit" ? `Importando... (lote ${progress.processed}/${progress.total})` : "Confirmar importación"}
           </button>
           {hasBlockingFiles && !busy && (
             <p className="text-xs text-fuchsia mt-2">

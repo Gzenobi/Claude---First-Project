@@ -246,14 +246,17 @@ export async function commitFormulaImport(batchId: string): Promise<CommitSummar
   });
 
   let imported = 0;
-  let skippedDuplicates = 0;
+  const skippedDuplicates = 0;
   let rejected = 0;
-  // Cache de componentes (bases/concentrados) resuelto una sola vez por lote:
-  // los mismos códigos de materia prima se repiten entre fórmulas, y sin esto
-  // cada repetición dispara una consulta/escritura más contra la base — con
-  // cientos de fórmulas y la latencia real de Supabase desde Render, esa
-  // repetición es lo que hacía sentir "colgada" la importación.
+  // Caches resueltos una sola vez por lote: los mismos pocos productos/colores
+  // (acá típicamente un puñado) y códigos de componente se repiten en
+  // cientos de fórmulas — sin esto cada fórmula dispara su propio upsert/
+  // consulta, y con la latencia real de Render→Supabase eso es lo que hacía
+  // sentir "colgada" la importación (confirmado: un lote de ~20 archivos
+  // podía tardar minutos en una sola request HTTP).
   const componentCache = new Map<string, ComponentRecord>();
+  const productCache = new Map<string, ProductRecord>();
+  const colorCache = new Map<string, ColorRecord>();
   const importErrors: {
     fileName: string;
     rowRef?: string;
@@ -262,11 +265,19 @@ export async function commitFormulaImport(batchId: string): Promise<CommitSummar
     rawDataJson?: string;
   }[] = [];
 
+  // Fase 1: resolver dependencias (producto/color/componentes) fórmula por
+  // fórmula — sigue siendo una fórmula a la vez porque cada una puede fallar
+  // de forma independiente (ej. componente con tipo incompatible), pero ya
+  // no crea la fórmula ni sus líneas todavía.
+  const resolved: {
+    formulaData: Prisma.FormulaCreateManyInput;
+    componentRows: Omit<Prisma.FormulaComponentCreateManyInput, "formulaId">[];
+  }[] = [];
+
   for (const file of batch.files) {
     for (const f of file.formulas) {
       try {
-        await importOneFormula(f, importBatch.id, componentCache);
-        imported++;
+        resolved.push(await resolveFormula(f, importBatch.id, componentCache, productCache, colorCache));
       } catch (e) {
         rejected++;
         importErrors.push({
@@ -277,6 +288,26 @@ export async function commitFormulaImport(batchId: string): Promise<CommitSummar
           rawDataJson: JSON.stringify(f),
         });
       }
+    }
+  }
+
+  // Fase 2: crear todas las fórmulas del lote (y sus líneas) en dos escrituras
+  // en bloque en vez de una por fórmula/componente — esto es lo que colapsa
+  // los cientos de round-trips secuenciales a la base a solo 2 por lote.
+  if (resolved.length > 0) {
+    const createdFormulas = await prisma.formula.createManyAndReturn({
+      data: resolved.map((r) => r.formulaData),
+    });
+    imported = createdFormulas.length;
+
+    const componentRows: Prisma.FormulaComponentCreateManyInput[] = [];
+    createdFormulas.forEach((formula, i) => {
+      for (const row of resolved[i].componentRows) {
+        componentRows.push({ ...row, formulaId: formula.id });
+      }
+    });
+    if (componentRows.length > 0) {
+      await prisma.formulaComponent.createMany({ data: componentRows });
     }
   }
 
@@ -314,27 +345,63 @@ export async function commitFormulaImport(batchId: string): Promise<CommitSummar
 }
 
 type ComponentRecord = Awaited<ReturnType<typeof prisma.component.create>>;
+type ProductRecord = Awaited<ReturnType<typeof prisma.product.upsert>>;
+type ColorRecord = Awaited<ReturnType<typeof prisma.color.upsert>>;
 
-async function importOneFormula(
+async function ensureProduct(code: string, name: string, cache: Map<string, ProductRecord>): Promise<ProductRecord> {
+  const cached = cache.get(code);
+  if (cached) return cached;
+  const product = await prisma.product.upsert({
+    where: { code },
+    update: { name },
+    create: { code, name, kind: "ONE_K" },
+  });
+  cache.set(code, product);
+  return product;
+}
+
+async function ensureColor(
+  product: ProductRecord,
+  code: string,
+  name: string | undefined,
+  standard: string | undefined,
+  cache: Map<string, ColorRecord>
+): Promise<ColorRecord> {
+  const key = `${product.id}::${code}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+  const color = await prisma.color.upsert({
+    where: { productId_code: { productId: product.id, code } },
+    update: { name, standard },
+    create: { productId: product.id, code, name, standard },
+  });
+  cache.set(key, color);
+  return color;
+}
+
+/**
+ * Resuelve producto/color/componentes de una fórmula (con cache por lote) y
+ * arma los datos listos para crear — pero todavía no escribe la fórmula ni
+ * sus líneas: eso se hace en bloque para todo el lote en commitFormulaImport,
+ * para no pagar un round-trip a la base por cada fórmula/componente.
+ */
+async function resolveFormula(
   f: ParsedFormulaRow,
   importBatchId: string,
-  componentCache: Map<string, ComponentRecord>
-): Promise<void> {
-  const product = await prisma.product.upsert({
-    where: { code: f.productCode },
-    update: { name: f.productName },
-    create: { code: f.productCode, name: f.productName, kind: "ONE_K" },
-  });
-
-  const color = await prisma.color.upsert({
-    where: { productId_code: { productId: product.id, code: f.colorCode } },
-    update: { name: f.colorName, standard: f.colorStandard },
-    create: { productId: product.id, code: f.colorCode, name: f.colorName, standard: f.colorStandard },
-  });
+  componentCache: Map<string, ComponentRecord>,
+  productCache: Map<string, ProductRecord>,
+  colorCache: Map<string, ColorRecord>
+): Promise<{
+  formulaData: Prisma.FormulaCreateManyInput;
+  componentRows: Omit<Prisma.FormulaComponentCreateManyInput, "formulaId">[];
+}> {
+  const product = await ensureProduct(f.productCode, f.productName, productCache);
 
   // Un mismo color+volumen comercial puede tener más de una fórmula válida
   // (revisiones en el tiempo, distinta planta/receta) — confirmado por el
   // usuario: nunca se omite, todas quedan cargadas y seleccionables al calcular.
+  const color = await ensureColor(product, f.colorCode, f.colorName, f.colorStandard, colorCache);
+
   const baseComponent = await ensureComponent(f.baseCode, "BASE", componentCache);
 
   // Si el maestro de costos ya vinculó esta base a una Parte B (columna
@@ -342,10 +409,26 @@ async function importOneFormula(
   // sin pedirle al usuario que lo clasifique a mano (nunca se baja a 1K sola).
   if (baseComponent.linkedPartBComponentId && product.kind !== "TWO_K" && !product.kindLocked) {
     await prisma.product.update({ where: { id: product.id }, data: { kind: "TWO_K" } });
+    product.kind = "TWO_K"; // refleja la promoción en el objeto cacheado: evita repetir este update para el resto de las fórmulas del mismo producto en este lote
   }
 
-  const formula = await prisma.formula.create({
-    data: {
+  const componentRows: Omit<Prisma.FormulaComponentCreateManyInput, "formulaId">[] = [
+    { componentId: baseComponent.id, role: "BASE", quantity: new Decimal(f.baseQuantity), unit: f.baseUnit, sortOrder: 0 },
+  ];
+  let sortOrder = 1;
+  for (const tint of f.concentrates) {
+    const tintComponent = await ensureComponent(tint.code, "CONCENTRATE", componentCache);
+    componentRows.push({
+      componentId: tintComponent.id,
+      role: "CONCENTRATE",
+      quantity: new Decimal(tint.quantity),
+      unit: tint.unit,
+      sortOrder: sortOrder++,
+    });
+  }
+
+  return {
+    formulaData: {
       colorId: color.id,
       version: f.version,
       batchVolume: new Decimal(f.batchVolume),
@@ -356,33 +439,8 @@ async function importOneFormula(
       sourceImportBatchId: importBatchId,
       sourceFileName: f.sourceFileName,
     },
-  });
-
-  await prisma.formulaComponent.create({
-    data: {
-      formulaId: formula.id,
-      componentId: baseComponent.id,
-      role: "BASE",
-      quantity: new Decimal(f.baseQuantity),
-      unit: f.baseUnit,
-      sortOrder: 0,
-    },
-  });
-
-  let sortOrder = 1;
-  for (const tint of f.concentrates) {
-    const tintComponent = await ensureComponent(tint.code, "CONCENTRATE", componentCache);
-    await prisma.formulaComponent.create({
-      data: {
-        formulaId: formula.id,
-        componentId: tintComponent.id,
-        role: "CONCENTRATE",
-        quantity: new Decimal(tint.quantity),
-        unit: tint.unit,
-        sortOrder: sortOrder++,
-      },
-    });
-  }
+    componentRows,
+  };
 }
 
 async function ensureComponent(code: string, type: "BASE" | "CONCENTRATE" | "PART_B", cache?: Map<string, ComponentRecord>) {
