@@ -159,6 +159,12 @@ Reglas ya confirmadas, válidas para toda fusión futura de variantes equivalent
 - Skill `hallmark` (`nutlope/hallmark`) copiada en `.claude/skills/hallmark/`, sin su hook de lint. Solo para diseños nuevos o cuando el usuario la nombra (`/hallmark ...`): **no** aplicarla por iniciativa propia sobre la UI existente, cuya identidad vigente es Taller Claro.
 - Para actualizarla: `npx skills add nutlope/hallmark -g --agent claude-code` y volver a copiar `~/.claude/skills/hallmark/`, revisándola antes.
 
+## Skills de Emil Kowalski (2026-12-06)
+
+- Las 21 skills de `emilkowalski/skills` (MIT) están copiadas en `.claude/skills/` (`animate`, `review-animations`, `gestures`, `break-ui`, `fix-layout-shift`, `ask-emil` como router, etc.). Sin hooks.
+- Asesoran sobre diseño y movimiento, pero no reemplazan decisiones ya tomadas: "Vidrio" + `client/src/lib/spring.ts` siguen siendo la base de las interacciones.
+- Para actualizarlas: volver a copiar `skills/*/` desde el repo oficial, leyéndolas antes.
+
 ## Pendiente sin resolver
 
 - La pregunta sobre "los que tienen guion, deberían ir sin guion" quedó sin responder (el usuario descartó la pregunta de aclaración). No asumir ninguna interpretación hasta que el usuario la retome.
