@@ -154,6 +154,11 @@ Reglas ya confirmadas, válidas para toda fusión futura de variantes equivalent
 - Skill oficial `canvas-design` de Anthropic (`anthropics/skills`, Apache 2.0) copiada completa en `.claude/skills/canvas-design/` (`SKILL.md` + `LICENSE.txt` + `canvas-fonts/`, sin scripts). Se usa a pedido con `/canvas-design`.
 - Para actualizarla: volver a copiar `skills/canvas-design/` desde el repo oficial, leyendo el `SKILL.md` antes.
 
+## Skill Hallmark (2026-12-06)
+
+- Skill `hallmark` (`nutlope/hallmark`) copiada en `.claude/skills/hallmark/`, sin su hook de lint. Solo para diseños nuevos o cuando el usuario la nombra (`/hallmark ...`): **no** aplicarla por iniciativa propia sobre la UI existente, cuya identidad vigente es Taller Claro.
+- Para actualizarla: `npx skills add nutlope/hallmark -g --agent claude-code` y volver a copiar `~/.claude/skills/hallmark/`, revisándola antes.
+
 ## Pendiente sin resolver
 
 - La pregunta sobre "los que tienen guion, deberían ir sin guion" quedó sin responder (el usuario descartó la pregunta de aclaración). No asumir ninguna interpretación hasta que el usuario la retome.
