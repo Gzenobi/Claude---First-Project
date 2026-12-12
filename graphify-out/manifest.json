@@ -360,10 +360,10 @@
     "semantic_hash": "5067b8c000bf0782f9bbc242d84156e5"
   },
   "skills-lock.json": {
-    "mtime": 1797095031.3407829,
-    "seen": 1797117694.5987127,
-    "ast_hash": "ea405b3396eec67797ede0c4ea00001d",
-    "semantic_hash": "ea405b3396eec67797ede0c4ea00001d"
+    "mtime": 1797117831.41864,
+    "seen": 1797117832.0950675,
+    "ast_hash": "189e32418b3fdf4109e5a939b86ca50c",
+    "semantic_hash": ""
   },
   "CLAUDE.md": {
     "mtime": 1797117556.9218285,

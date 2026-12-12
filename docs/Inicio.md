@@ -16,7 +16,7 @@ App para calcular el costo de pinturas buscando por **marca + color**.
 - **Diseño:** [[Identidad Taller Claro]] (vigente) · [[Identidad Hull & Oxide]] (reemplazada)
 - **Datos:** [[Reglas de fusión de productos]]
 - **Forma de trabajo:** [[Flujo de trabajo con la bóveda]] · [[Verificar con build antes de pushear]]
-- **Skills del proyecto:** [[Skill Ponytail]] · [[Skill Canvas Design]] · [[Skill Hallmark]] · [[Skills de Emil Kowalski]]
+- **Skills del proyecto:** [[Skill Ponytail]] · [[Skill Canvas Design]] · [[Skill Hallmark]] · [[Skills de Emil Kowalski]] · [[Skills duplicadas con plugins]]
 
 > [!warning] Push y redeploy
 > Cada push a `main` redeploya en Render. Los cambios solo en `docs/` Claude los sube directo; todo lo demás pide confirmación.
