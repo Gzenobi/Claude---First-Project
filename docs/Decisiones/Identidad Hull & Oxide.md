@@ -1,9 +1,12 @@
 ---
 tags: [decision, diseño]
 fecha: 2026-10-31
-estado: vigente
+estado: reemplazada
 ---
 # Identidad Hull & Oxide
+
+> [!warning] Reemplazada
+> Primero por Night Shift (2026-12-01) y después por [[Identidad Taller Claro]] (2026-12-02), que es la vigente.
 
 Reemplaza el branding AkzoNobel. Inspirada en pinturas marinas.
 
