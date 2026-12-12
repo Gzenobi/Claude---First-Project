@@ -1,0 +1,23 @@
+{
+  "1": "ImportService.ts",
+  "4": "index.html app shell (sidebar, topbar, filters)",
+  "8": "Sidebar.tsx",
+  "17": "Inicio.md",
+  "24": "costMasterParser.ts",
+  "25": "excel.ts",
+  "26": "ImportFormulas.tsx",
+  "27": "genericFormulaParser.ts",
+  "28": "Forecast MP&Y: herramienta de forecast mensual de consumo",
+  "29": "2026-09-29T20-19-19Z__client-src-pages-dashboard-tsx.md",
+  "30": "parseSapCostMasterSheet",
+  "31": "sapCostMasterParser.ts",
+  "32": "ValidationService.ts",
+  "33": "Frontend — decisiones de diseño y movimiento",
+  "34": "Borrar logos viejos.md",
+  "35": "Revisar costos de materiales L16D.md",
+  "36": "#fcModal (curve forecast pop-up)",
+  "37": "#origModal (export to original)",
+  "38": "#projModal (project editor)",
+  "39": "#view-alerts",
+  "40": "#view-projects"
+}

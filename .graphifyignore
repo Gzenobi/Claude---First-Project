@@ -1,0 +1,7 @@
+# Excluir del grafo de graphify: skills y código de terceros
+.agents/
+.claude/
+forecast-app/vendor/
+node_modules/
+graphify-out/
+source-data/
