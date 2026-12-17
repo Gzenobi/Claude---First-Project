@@ -256,13 +256,48 @@ export function Calculate() {
           {pricing?.icdPricing && (
             <div className="card p-5">
               <div className="panel-head">Precio de venta ICD (venta intercompany — Sea Stores)</div>
-              <div className="flex items-end gap-3">
-                <div className="text-4xl font-semibold text-navy leading-none">{pct(icd)}</div>
-                <div className="text-sm text-gray-dark pb-0.5">markup ICD sobre costo</div>
+              <div className="flex items-end justify-between gap-3">
+                <div className="flex items-end gap-3">
+                  <div className="text-4xl font-semibold text-navy leading-none">{pct(icd)}</div>
+                  <div className="text-sm text-gray-dark pb-0.5">markup ICD sobre costo</div>
+                </div>
+                <input
+                  className="input w-20 text-center"
+                  aria-label="ICD (%) valor"
+                  value={pct(icd)}
+                  onChange={(e) => {
+                    const n = parseFloat(e.target.value.replace("%", "").replace(",", "."));
+                    if (!Number.isNaN(n)) setIcd((n / 100).toFixed(4));
+                  }}
+                />
               </div>
-              <div className="flex h-3 rounded-full overflow-hidden mt-4 mb-2">
-                <div className="bg-navy" style={{ width: `${icdCostSharePct}%` }} />
-                <div className="bg-sky" style={{ width: `${100 - icdCostSharePct}%` }} />
+
+              {/* Barra Costo/Markup con el handle de arrastre apoyado directamente
+                  encima (input nativo, no un slider aparte debajo) — pedido
+                  explícito del usuario con una captura de referencia. */}
+              <div className="relative h-7 flex items-center mt-4 mb-2">
+                <div className="absolute inset-x-0 h-3 rounded-full overflow-hidden flex pointer-events-none">
+                  <div className="bg-navy" style={{ width: `${icdCostSharePct}%` }} />
+                  <div className="bg-sky" style={{ width: `${100 - icdCostSharePct}%` }} />
+                </div>
+                <input
+                  type="range"
+                  aria-label="ICD (%)"
+                  min={0}
+                  max={0.6}
+                  step={0.01}
+                  value={icd}
+                  onChange={(e) => setIcd(e.target.value)}
+                  className="relative w-full h-7 m-0 appearance-none bg-transparent cursor-grab active:cursor-grabbing
+                    [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-runnable-track]:h-7
+                    [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-8
+                    [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-(--bg-surface)
+                    [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-navy [&::-webkit-slider-thumb]:shadow-md
+                    [&::-moz-range-track]:bg-transparent [&::-moz-range-track]:h-7
+                    [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:h-8
+                    [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-(--bg-surface)
+                    [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-navy [&::-moz-range-thumb]:shadow-md"
+                />
               </div>
               <div className="flex gap-4 text-xs text-gray-dark mb-5">
                 <span className="flex items-center gap-1">
@@ -279,32 +314,19 @@ export function Calculate() {
                 </div>
                 <div>
                   <div className="text-xs text-gray-dark uppercase font-semibold">Precio ICD / L</div>
-                  <div className="text-2xl font-semibold text-navy mt-1">
+                  <div className="text-2xl font-semibold text-sky mt-1">
                     {pricing.icdPricing.sellingPricePerLiter ? money(pricing.icdPricing.sellingPricePerLiter) : "—"}
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-4">
-                <input
-                  type="range"
-                  aria-label="ICD (%)"
-                  min={0}
-                  max={0.6}
-                  step={0.01}
-                  value={icd}
-                  onChange={(e) => setIcd(e.target.value)}
-                  className="flex-1 accent-navy"
-                />
-                <input
-                  className="input w-24 text-center"
-                  aria-label="ICD (%) valor"
-                  value={pct(icd)}
-                  onChange={(e) => {
-                    const n = parseFloat(e.target.value.replace("%", "").replace(",", "."));
-                    if (!Number.isNaN(n)) setIcd((n / 100).toFixed(4));
-                  }}
-                />
-              </div>
+              <button className="btn-primary w-full" disabled={adding || breakdown.isIncomplete} onClick={addToList}>
+                {adding ? "Agregando..." : "Agregar a la cotización"}
+              </button>
+              {message && (
+                <p role="status" className="text-sm text-gray-dark mt-2">
+                  {message}
+                </p>
+              )}
             </div>
           )}
 
