@@ -6,8 +6,18 @@ tags: [chromascan, indice]
 App para calcular el costo de pinturas buscando por **marca + color**.
 
 - Arquitectura: [[Arquitectura.canvas|mapa de arquitectura]]
-- Decisiones: [[Base de datos en Supabase]] · [[Identidad Hull & Oxide]] · [[Reglas de fusión de productos]] · [[RLS en Supabase]] · [[Planilla Excel de Lista de Costos]] · [[Precio ICD intercompany Sea Stores]]
-- Pendientes: ![[Pendientes.base#Tablero]]
 
-> [!warning] Nunca hacer push sin confirmar
-> Cada push redeploya en Render automáticamente.
+## Pendientes
+![[Pendientes.base#Tablero]]
+
+## Decisiones
+- **Infraestructura:** [[Base de datos en Supabase]] · [[RLS en Supabase]]
+- **Importación y exportación:** [[Importación de fórmulas y costos]] · [[Planilla Excel de Lista de Costos]]
+- **Diseño:** [[Identidad Taller Claro]] (vigente) · [[Identidad Hull & Oxide]] (reemplazada)
+- **Costeo y precios:** [[Precio ICD intercompany Sea Stores]]
+- **Datos:** [[Reglas de fusión de productos]]
+- **Forma de trabajo:** [[Flujo de trabajo con la bóveda]] · [[Verificar con build antes de pushear]]
+- **Skills del proyecto:** [[Skill Ponytail]] · [[Skill Canvas Design]] · [[Skill Hallmark]] · [[Skills de Emil Kowalski]] · [[Skills duplicadas con plugins]]
+
+> [!warning] Push y redeploy
+> Cada push a `main` redeploya en Render. Los cambios solo en `docs/` Claude los sube directo; todo lo demás pide confirmación.

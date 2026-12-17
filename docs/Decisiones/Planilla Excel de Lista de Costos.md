@@ -20,4 +20,4 @@ estado: vigente
 Además: los montos quedan como números (Excel los puede sumar y ordenar) y, al imprimir, la hoja sale horizontal con todas las columnas en el ancho de una página.
 
 > [!note] El logo es solo para la planilla
-> Dentro de la app sigue sin haber logos de AkzoNobel/International (ver [[Identidad Hull & Oxide]]). La planilla exportada es la única excepción, por pedido del usuario.
+> Dentro de la app sigue sin haber logos de AkzoNobel/International (ver [[Identidad Taller Claro]]). La planilla exportada es la única excepción, por pedido del usuario.
