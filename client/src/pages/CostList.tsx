@@ -11,6 +11,8 @@ export function CostList() {
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
+  const [editingIcdId, setEditingIcdId] = useState<string | null>(null);
+  const [editIcdValue, setEditIcdValue] = useState("");
 
   function load() {
     api.calculations.list().then(setItems);
@@ -71,6 +73,13 @@ export function CostList() {
     load();
   }
 
+  async function saveIcd(id: string) {
+    const value = (parseFloat(editIcdValue.replace(",", ".")) / 100).toString();
+    await api.calculations.setIcd(id, value);
+    setEditingIcdId(null);
+    load();
+  }
+
   async function duplicate(id: string, useCurrentCosts: boolean) {
     await api.calculations.duplicate(id, useCurrentCosts);
     load();
@@ -101,7 +110,7 @@ export function CostList() {
       <input className="input w-80" aria-label="Buscar producto o color" placeholder="Buscar producto o color..." value={search} onChange={(e) => setSearch(e.target.value)} />
 
       <div className="card overflow-x-auto">
-        <table className="w-full text-sm min-w-[1100px]">
+        <table className="w-full text-sm min-w-[1500px]">
           <thead>
             <tr className="text-left text-xs text-gray-dark uppercase border-b border-(--border-subtle)">
               <Th label="Producto" onClick={() => toggleSort("product")} />
@@ -113,6 +122,9 @@ export function CostList() {
               <th className="py-2 px-3 text-right">Contribución</th>
               <th className="py-2 px-3 text-right">Precio/L</th>
               <th className="py-2 px-3 text-right">Precio/Conjunto</th>
+              <th className="py-2 px-3 text-right">ICD %</th>
+              <th className="py-2 px-3 text-right">Precio ICD/L</th>
+              <th className="py-2 px-3 text-right">Precio ICD/Conjunto</th>
               <th className="py-2 px-3">Estado</th>
               <th className="py-2 px-3">Acciones</th>
             </tr>
@@ -151,6 +163,25 @@ export function CostList() {
                 </td>
                 <td className="py-2 px-3 text-right">{c.sellingPricePerLiter ? `${money(c.sellingPricePerLiter)}` : "—"}</td>
                 <td className="py-2 px-3 text-right font-semibold">{money(c.sellingPricePerSet)}</td>
+                <td className="py-2 px-3 text-right">
+                  {editingIcdId === c.id ? (
+                    <input
+                      autoFocus
+                      className="input w-20 text-right"
+                      aria-label="ICD (%)"
+                      defaultValue={(Number(c.icdPct) * 100).toString()}
+                      onChange={(e) => setEditIcdValue(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && saveIcd(c.id)}
+                      onBlur={() => saveIcd(c.id)}
+                    />
+                  ) : (
+                    <button className="underline decoration-dotted" onClick={() => { setEditingIcdId(c.id); setEditIcdValue((Number(c.icdPct) * 100).toString()); }}>
+                      {pct(c.icdPct)}
+                    </button>
+                  )}
+                </td>
+                <td className="py-2 px-3 text-right">{c.icdSellingPricePerLiter ? `${money(c.icdSellingPricePerLiter)}` : "—"}</td>
+                <td className="py-2 px-3 text-right font-semibold">{money(c.icdSellingPricePerSet)}</td>
                 <td className="py-2 px-3">
                   {c.isIncomplete ? <span className="badge badge-error">Incompleto</span> : <span className="badge badge-ok">OK</span>}
                 </td>
@@ -171,7 +202,7 @@ export function CostList() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={11} className="py-8 text-center text-gray-dark">
+                <td colSpan={14} className="py-8 text-center text-gray-dark">
                   Sin cálculos todavía. Vaya a "Calcular Color" y presione "+ Agregar a Lista".
                 </td>
               </tr>

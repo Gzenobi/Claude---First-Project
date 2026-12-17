@@ -2,7 +2,7 @@ import Decimal from "decimal.js";
 import { prisma } from "../db.js";
 import { computeFullCost, calculateLineCost } from "./CostingService.js";
 import { convertQuantity } from "../lib/units.js";
-import { priceFromCost, buildContributionScenarios } from "./PricingService.js";
+import { priceFromCost, buildContributionScenarios, icdPriceFromCost } from "./PricingService.js";
 import type { ComponentCostInput, FormulaLineInput, ComponentRole, Unit, ProductKind, CurrencyCode } from "../lib/types.js";
 
 // Umbral entre los dos formatos comerciales reales conocidos (3,6 L y 20 L),
@@ -333,10 +333,10 @@ export async function getFormulaBreakdown(formulaId: string): Promise<FormulaBre
   };
 }
 
-export async function getPricingForFormula(formulaId: string, contributionPct: string) {
+export async function getPricingForFormula(formulaId: string, contributionPct: string, icdPct: string) {
   const breakdown = await getFormulaBreakdown(formulaId);
   if (breakdown.isIncomplete || !breakdown.costPerLiter) {
-    return { breakdown, pricing: null, scenarios: [] };
+    return { breakdown, pricing: null, icdPricing: null, scenarios: [] };
   }
   const pct = new Decimal(contributionPct);
   const pricing = priceFromCost({
@@ -344,6 +344,11 @@ export async function getPricingForFormula(formulaId: string, contributionPct: s
     costPerSet: breakdown.totalCostPerSet,
     contributionPct: pct,
   });
+  const icdPricing = icdPriceFromCost({
+    costPerLiter: breakdown.costPerLiter,
+    costPerSet: breakdown.totalCostPerSet,
+    icdPct: new Decimal(icdPct),
+  });
   const scenarios = buildContributionScenarios(breakdown.totalCostPerSet);
-  return { breakdown, pricing, scenarios };
+  return { breakdown, pricing, icdPricing, scenarios };
 }

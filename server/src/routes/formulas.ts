@@ -10,12 +10,15 @@ formulasRouter.get(
   "/:id/pricing",
   asyncHandler(async (req, res) => {
     const contribution = (req.query.contribution as string) ?? undefined;
+    const icd = (req.query.icd as string) ?? undefined;
     let pct = contribution;
-    if (!pct) {
+    let icdPct = icd;
+    if (!pct || !icdPct) {
       const settings = await prisma.setting.findUnique({ where: { id: 1 } });
-      pct = settings ? settings.defaultContributionPct.toString() : "0.5";
+      pct = pct ?? (settings ? settings.defaultContributionPct.toString() : "0.5");
+      icdPct = icdPct ?? (settings ? settings.defaultIcdPct.toString() : "0.15");
     }
-    const result = await getPricingForFormula(req.params.id, pct);
+    const result = await getPricingForFormula(req.params.id, pct, icdPct);
     res.json({
       breakdown: serializeBreakdown(result.breakdown),
       pricing: result.pricing
@@ -27,6 +30,17 @@ formulasRouter.get(
             sellingPricePerSet: result.pricing.sellingPricePerSet.toString(),
             profitPerLiter: result.pricing.profitPerLiter.toString(),
             profitPerSet: result.pricing.profitPerSet.toString(),
+          }
+        : null,
+      icdPricing: result.icdPricing
+        ? {
+            costPerLiter: result.icdPricing.costPerLiter.toString(),
+            costPerSet: result.icdPricing.costPerSet.toString(),
+            icdPct: result.icdPricing.icdPct.toString(),
+            sellingPricePerLiter: result.icdPricing.sellingPricePerLiter.toString(),
+            sellingPricePerSet: result.icdPricing.sellingPricePerSet.toString(),
+            profitPerLiter: result.icdPricing.profitPerLiter.toString(),
+            profitPerSet: result.icdPricing.profitPerSet.toString(),
           }
         : null,
       scenarios: result.scenarios,

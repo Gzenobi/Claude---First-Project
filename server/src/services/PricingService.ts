@@ -73,3 +73,42 @@ export function priceFromCost(params: {
     profitPerSet: sellingPricePerSet.sub(params.costPerSet),
   };
 }
+
+/**
+ * Precio de venta ICD (intercompany para Sea Stores): markup fijo sobre
+ * costo, no margen — Precio = Costo * (1 + icdPct%). Deliberadamente una
+ * fórmula distinta a la Contribución de arriba (ver comentario del archivo):
+ * un 15% de markup y un 15% de contribución dan precios distintos, y mezclar
+ * las dos funciones sería un error fácil de cometer sin notarlo.
+ */
+export function calculateIcdPrice(cost: Decimal, icdPct: Decimal): Decimal {
+  return cost.mul(new Decimal(1).add(icdPct));
+}
+
+export interface IcdPricingResult {
+  costPerLiter: Decimal;
+  costPerSet: Decimal;
+  icdPct: Decimal;
+  sellingPricePerLiter: Decimal;
+  sellingPricePerSet: Decimal;
+  profitPerLiter: Decimal;
+  profitPerSet: Decimal;
+}
+
+export function icdPriceFromCost(params: {
+  costPerLiter: Decimal;
+  costPerSet: Decimal;
+  icdPct: Decimal;
+}): IcdPricingResult {
+  const sellingPricePerLiter = calculateIcdPrice(params.costPerLiter, params.icdPct);
+  const sellingPricePerSet = calculateIcdPrice(params.costPerSet, params.icdPct);
+  return {
+    costPerLiter: params.costPerLiter,
+    costPerSet: params.costPerSet,
+    icdPct: params.icdPct,
+    sellingPricePerLiter,
+    sellingPricePerSet,
+    profitPerLiter: sellingPricePerLiter.sub(params.costPerLiter),
+    profitPerSet: sellingPricePerSet.sub(params.costPerSet),
+  };
+}

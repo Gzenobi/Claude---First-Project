@@ -185,6 +185,10 @@ model Calculation {
   formula               Formula  @relation(fields: [formulaId], references: [id])
 
   contributionPct       Decimal  // margen de contribución usado, ej 0.50
+  // Precio de venta intercompany para Sea Stores: markup fijo sobre costo
+  // (Precio = Costo * (1 + icdPct)), deliberadamente distinto de la
+  // Contribución de arriba (margen, no markup) — ver PricingService.ts.
+  icdPct                Decimal  @default(0.15)
   currency              String   // Currency
 
   baseCost              Decimal
@@ -195,6 +199,8 @@ model Calculation {
   costPerLiter          Decimal?
   sellingPricePerLiter  Decimal?
   sellingPricePerSet    Decimal
+  icdSellingPricePerLiter Decimal?
+  icdSellingPricePerSet   Decimal
 
   isIncomplete          Boolean  @default(false)
   incompleteReason       String?
@@ -279,6 +285,7 @@ model ImportTemplate {
 model Setting {
   id                     Int      @id @default(1)
   defaultContributionPct Decimal  @default(0.50)
+  defaultIcdPct          Decimal  @default(0.15)
   qtyDecimals            Int      @default(4)
   unitCostDecimals       Int      @default(4)
   totalDecimals          Int      @default(2)

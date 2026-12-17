@@ -4,7 +4,7 @@ import { buildCostListWorkbook, type CostListCell, type CostListColumn } from ".
 import { prisma } from "../db.js";
 import { asyncHandler } from "../lib/asyncHandler.js";
 import { getFormulaBreakdown } from "../services/FormulaService.js";
-import { priceFromCost } from "../services/PricingService.js";
+import { priceFromCost, icdPriceFromCost } from "../services/PricingService.js";
 import { fmtTotal, fmtUnitCost, fmtPct } from "../lib/exportFormat.js";
 
 export const calculationsRouter = Router();
@@ -34,6 +34,9 @@ function serializeCalculation(c: Awaited<ReturnType<typeof prisma.calculation.fi
     contributionPct: c.contributionPct.toString(),
     sellingPricePerLiter: c.sellingPricePerLiter?.toString() ?? null,
     sellingPricePerSet: c.sellingPricePerSet.toString(),
+    icdPct: c.icdPct.toString(),
+    icdSellingPricePerLiter: c.icdSellingPricePerLiter?.toString() ?? null,
+    icdSellingPricePerSet: c.icdSellingPricePerSet.toString(),
     currency: c.currency,
     isIncomplete: c.isIncomplete,
     incompleteReason: c.incompleteReason,
@@ -41,24 +44,30 @@ function serializeCalculation(c: Awaited<ReturnType<typeof prisma.calculation.fi
   };
 }
 
-async function buildCalculationFromFormula(formulaId: string, contributionPct: string) {
+async function buildCalculationFromFormula(formulaId: string, contributionPct: string, icdPct: string) {
   const breakdown = await getFormulaBreakdown(formulaId);
   const pct = new Decimal(contributionPct);
+  const icd = new Decimal(icdPct);
   const pricing =
     !breakdown.isIncomplete && breakdown.costPerLiter
       ? priceFromCost({ costPerLiter: breakdown.costPerLiter, costPerSet: breakdown.totalCostPerSet, contributionPct: pct })
       : null;
-  return { breakdown, pricing, pct };
+  const icdPricing =
+    !breakdown.isIncomplete && breakdown.costPerLiter
+      ? icdPriceFromCost({ costPerLiter: breakdown.costPerLiter, costPerSet: breakdown.totalCostPerSet, icdPct: icd })
+      : null;
+  return { breakdown, pricing, icdPricing, pct, icd };
 }
 
 calculationsRouter.post(
   "/",
   asyncHandler(async (req, res) => {
-    const { formulaId, contributionPct } = req.body as { formulaId: string; contributionPct?: string };
+    const { formulaId, contributionPct, icdPct } = req.body as { formulaId: string; contributionPct?: string; icdPct?: string };
     const settings = await prisma.setting.findUnique({ where: { id: 1 } });
     const pctStr = contributionPct ?? settings?.defaultContributionPct.toString() ?? "0.5";
+    const icdPctStr = icdPct ?? settings?.defaultIcdPct.toString() ?? "0.15";
 
-    const { breakdown, pricing } = await buildCalculationFromFormula(formulaId, pctStr);
+    const { breakdown, pricing, icdPricing } = await buildCalculationFromFormula(formulaId, pctStr, icdPctStr);
 
     const calculation = await prisma.calculation.create({
       data: {
@@ -66,6 +75,7 @@ calculationsRouter.post(
         colorId: breakdown.colorId,
         formulaId,
         contributionPct: new Decimal(pctStr),
+        icdPct: new Decimal(icdPctStr),
         currency: breakdown.currency,
         baseCost: breakdown.baseCost,
         concentrateCost: breakdown.concentrateCost,
@@ -75,6 +85,8 @@ calculationsRouter.post(
         costPerLiter: breakdown.costPerLiter,
         sellingPricePerLiter: pricing?.sellingPricePerLiter,
         sellingPricePerSet: pricing?.sellingPricePerSet ?? breakdown.totalCostPerSet,
+        icdSellingPricePerLiter: icdPricing?.sellingPricePerLiter,
+        icdSellingPricePerSet: icdPricing?.sellingPricePerSet ?? breakdown.totalCostPerSet,
         isIncomplete: breakdown.isIncomplete,
         incompleteReason: breakdown.incompleteReason,
         items: {
@@ -131,19 +143,46 @@ calculationsRouter.put(
   })
 );
 
+calculationsRouter.put(
+  "/:id/icd",
+  asyncHandler(async (req, res) => {
+    const { icdPct } = req.body as { icdPct: string };
+    const existing = await prisma.calculation.findUniqueOrThrow({ where: { id: req.params.id } });
+    const pct = new Decimal(icdPct);
+    const icdPricing = existing.costPerLiter
+      ? icdPriceFromCost({ costPerLiter: existing.costPerLiter, costPerSet: existing.totalCostPerSet, icdPct: pct })
+      : null;
+    const updated = await prisma.calculation.update({
+      where: { id: req.params.id },
+      data: {
+        icdPct: pct,
+        icdSellingPricePerLiter: icdPricing?.sellingPricePerLiter,
+        icdSellingPricePerSet: icdPricing?.sellingPricePerSet ?? existing.totalCostPerSet,
+      },
+      include: { product: true, color: true, formula: true },
+    });
+    res.json(serializeCalculation(updated));
+  })
+);
+
 calculationsRouter.post(
   "/:id/duplicate",
   asyncHandler(async (req, res) => {
     const { useCurrentCosts } = req.body as { useCurrentCosts?: boolean };
     const original = await prisma.calculation.findUniqueOrThrow({ where: { id: req.params.id } });
     if (useCurrentCosts) {
-      const { breakdown, pricing } = await buildCalculationFromFormula(original.formulaId, original.contributionPct.toString());
+      const { breakdown, pricing, icdPricing } = await buildCalculationFromFormula(
+        original.formulaId,
+        original.contributionPct.toString(),
+        original.icdPct.toString()
+      );
       const created = await prisma.calculation.create({
         data: {
           productId: breakdown.productId,
           colorId: breakdown.colorId,
           formulaId: original.formulaId,
           contributionPct: original.contributionPct,
+          icdPct: original.icdPct,
           currency: breakdown.currency,
           baseCost: breakdown.baseCost,
           concentrateCost: breakdown.concentrateCost,
@@ -153,6 +192,8 @@ calculationsRouter.post(
           costPerLiter: breakdown.costPerLiter,
           sellingPricePerLiter: pricing?.sellingPricePerLiter,
           sellingPricePerSet: pricing?.sellingPricePerSet ?? breakdown.totalCostPerSet,
+          icdSellingPricePerLiter: icdPricing?.sellingPricePerLiter,
+          icdSellingPricePerSet: icdPricing?.sellingPricePerSet ?? breakdown.totalCostPerSet,
           isIncomplete: breakdown.isIncomplete,
           incompleteReason: breakdown.incompleteReason,
         },
@@ -167,6 +208,7 @@ calculationsRouter.post(
         colorId: original.colorId,
         formulaId: original.formulaId,
         contributionPct: original.contributionPct,
+        icdPct: original.icdPct,
         currency: original.currency,
         baseCost: original.baseCost,
         concentrateCost: original.concentrateCost,
@@ -176,6 +218,8 @@ calculationsRouter.post(
         costPerLiter: original.costPerLiter,
         sellingPricePerLiter: original.sellingPricePerLiter,
         sellingPricePerSet: original.sellingPricePerSet,
+        icdSellingPricePerLiter: original.icdSellingPricePerLiter,
+        icdSellingPricePerSet: original.icdSellingPricePerSet,
         isIncomplete: original.isIncomplete,
         incompleteReason: original.incompleteReason,
       },
@@ -237,6 +281,9 @@ calculationsRouter.get(
       { header: "Contribución", numFmt: "0.00%" },
       { header: "Precio Sugerido/L", numFmt: "0.0000" },
       { header: "Precio Sugerido/Conjunto", numFmt: "0.00" },
+      { header: "ICD %", numFmt: "0.00%" },
+      { header: "Precio ICD/L", numFmt: "0.0000" },
+      { header: "Precio ICD/Conjunto", numFmt: "0.00" },
       { header: "Moneda" },
       { header: "Fecha de Cálculo", numFmt: "dd/mm/yyyy hh:mm" },
     ];
@@ -255,6 +302,9 @@ calculationsRouter.get(
       c.contributionPct === null ? null : c.contributionPct.toNumber(),
       num(fmtUnitCost(c.sellingPricePerLiter)),
       num(fmtTotal(c.sellingPricePerSet)),
+      c.icdPct.toNumber(),
+      num(fmtUnitCost(c.icdSellingPricePerLiter)),
+      num(fmtTotal(c.icdSellingPricePerSet)),
       c.currency,
       c.createdAt,
     ]);
@@ -284,6 +334,9 @@ calculationsRouter.get(
       "Contribución",
       "Precio Sugerido/L",
       "Precio Sugerido/Conjunto",
+      "ICD %",
+      "Precio ICD/L",
+      "Precio ICD/Conjunto",
       "Moneda",
       "Fecha de Cálculo",
     ];
@@ -305,6 +358,9 @@ calculationsRouter.get(
           fmtPct(c.contributionPct),
           fmtUnitCost(c.sellingPricePerLiter),
           fmtTotal(c.sellingPricePerSet),
+          fmtPct(c.icdPct),
+          fmtUnitCost(c.icdSellingPricePerLiter),
+          fmtTotal(c.icdSellingPricePerSet),
           c.currency,
           c.createdAt.toISOString(),
         ]

@@ -106,9 +106,22 @@ export interface Scenario {
   sellingPrice: string;
   profit: string;
 }
+// Precio ICD = venta intercompany para Sea Stores: markup fijo sobre costo
+// (Precio = Costo * (1 + icdPct)), deliberadamente distinto de Pricing/
+// contributionPct de arriba (que es margen, no markup) — ver PricingService.ts.
+export interface IcdPricing {
+  costPerLiter: string;
+  costPerSet: string;
+  icdPct: string;
+  sellingPricePerLiter: string;
+  sellingPricePerSet: string;
+  profitPerLiter: string;
+  profitPerSet: string;
+}
 export interface PricingResponse {
   breakdown: Breakdown;
   pricing: Pricing | null;
+  icdPricing: IcdPricing | null;
   scenarios: Scenario[];
 }
 export interface Calculation {
@@ -124,6 +137,9 @@ export interface Calculation {
   contributionPct: string;
   sellingPricePerLiter: string | null;
   sellingPricePerSet: string;
+  icdPct: string;
+  icdSellingPricePerLiter: string | null;
+  icdSellingPricePerSet: string;
   currency: string;
   isIncomplete: boolean;
   incompleteReason: string | null;
@@ -169,6 +185,7 @@ export interface SearchResults {
 }
 export interface Settings {
   defaultContributionPct: string;
+  defaultIcdPct: string;
   qtyDecimals: number;
   unitCostDecimals: number;
   totalDecimals: number;
@@ -191,7 +208,13 @@ export const api = {
       req<{ id: string }>(`/colors`, { method: "POST", body: JSON.stringify(data) }),
   },
   formulas: {
-    pricing: (id: string, contribution?: string) => req<PricingResponse>(`/formulas/${id}/pricing${contribution ? `?contribution=${contribution}` : ""}`),
+    pricing: (id: string, contribution?: string, icd?: string) => {
+      const qs = new URLSearchParams();
+      if (contribution) qs.set("contribution", contribution);
+      if (icd) qs.set("icd", icd);
+      const query = qs.toString();
+      return req<PricingResponse>(`/formulas/${id}/pricing${query ? `?${query}` : ""}`);
+    },
     remove: (id: string) => req<void>(`/formulas/${id}`, { method: "DELETE" }),
     create: (data: {
       colorId: string;
@@ -214,9 +237,10 @@ export const api = {
   },
   calculations: {
     list: () => req<Calculation[]>("/calculations"),
-    create: (data: { formulaId: string; contributionPct: string }) => req<Calculation>("/calculations", { method: "POST", body: JSON.stringify(data) }),
+    create: (data: { formulaId: string; contributionPct: string; icdPct?: string }) => req<Calculation>("/calculations", { method: "POST", body: JSON.stringify(data) }),
     setContribution: (id: string, contributionPct: string) =>
       req<Calculation>(`/calculations/${id}/contribution`, { method: "PUT", body: JSON.stringify({ contributionPct }) }),
+    setIcd: (id: string, icdPct: string) => req<Calculation>(`/calculations/${id}/icd`, { method: "PUT", body: JSON.stringify({ icdPct }) }),
     duplicate: (id: string, useCurrentCosts: boolean) =>
       req<Calculation>(`/calculations/${id}/duplicate`, { method: "POST", body: JSON.stringify({ useCurrentCosts }) }),
     remove: (id: string) => req<void>(`/calculations/${id}`, { method: "DELETE" }),

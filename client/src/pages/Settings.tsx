@@ -39,6 +39,15 @@ export function SettingsPage() {
             />
           </div>
           <div>
+            <label htmlFor="settings-icd" className="text-xs text-gray-dark uppercase">ICD por defecto (%) — venta intercompany Sea Stores</label>
+            <input
+              id="settings-icd"
+              className="input w-full"
+              value={(Number(settings.defaultIcdPct) * 100).toString()}
+              onChange={(e) => setSettings({ ...settings, defaultIcdPct: (Number(e.target.value) / 100).toString() })}
+            />
+          </div>
+          <div>
             <span className="text-xs text-gray-dark uppercase">Moneda</span>
             <div className="input w-full bg-(--bg-app) text-gray-dark">USD</div>
           </div>

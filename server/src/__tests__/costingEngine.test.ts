@@ -13,6 +13,8 @@ import {
   calculateSellingPrice,
   calculateContributionMargin,
   buildContributionScenarios,
+  calculateIcdPrice,
+  icdPriceFromCost,
 } from "../services/PricingService.js";
 import type { ComponentCostInput, FormulaLineInput } from "../lib/types.js";
 
@@ -267,5 +269,27 @@ describe("PricingService — contribución (margen, no markup)", () => {
     expect(scenarios.map((s) => s.contributionPct)).toEqual(["0.40", "0.45", "0.50", "0.55", "0.60"]);
     const fifty = scenarios.find((s) => s.contributionPct === "0.50");
     expect(fifty?.sellingPrice).toBe("200");
+  });
+});
+
+describe("PricingService — ICD (markup, no margen)", () => {
+  it("costo 100 y 15% de ICD => precio 115 (markup, no 117.6 como daría la contribución)", () => {
+    const price = calculateIcdPrice(new Decimal(100), new Decimal(0.15));
+    expect(price.toString()).toBe("115");
+  });
+
+  it("costo 100 y 50% de ICD => precio 150 (markup), distinto de los 200 de contribución 50%", () => {
+    const icdPrice = calculateIcdPrice(new Decimal(100), new Decimal(0.5));
+    const contributionPrice = calculateSellingPrice(new Decimal(100), new Decimal(0.5));
+    expect(icdPrice.toString()).toBe("150");
+    expect(contributionPrice.toString()).toBe("200");
+  });
+
+  it("icdPriceFromCost calcula precio y ganancia por litro y por conjunto", () => {
+    const result = icdPriceFromCost({ costPerLiter: new Decimal(10), costPerSet: new Decimal(100), icdPct: new Decimal(0.15) });
+    expect(result.sellingPricePerLiter.toString()).toBe("11.5");
+    expect(result.sellingPricePerSet.toString()).toBe("115");
+    expect(result.profitPerLiter.toString()).toBe("1.5");
+    expect(result.profitPerSet.toString()).toBe("15");
   });
 });

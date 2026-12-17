@@ -17,13 +17,17 @@ export function Calculate() {
   const [colorId, setColorId] = useState<string | null>(params.get("colorId"));
   const [formulaId, setFormulaId] = useState<string | null>(null);
   const [contribution, setContribution] = useState("0.50");
+  const [icd, setIcd] = useState("0.15");
   const [pricing, setPricing] = useState<PricingResponse | null>(null);
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
     api.products.list().then(setProducts);
-    api.settings.get().then((s) => setContribution(s.defaultContributionPct));
+    api.settings.get().then((s) => {
+      setContribution(s.defaultContributionPct);
+      setIcd(s.defaultIcdPct);
+    });
   }, []);
 
   useEffect(() => {
@@ -51,8 +55,8 @@ export function Calculate() {
       setPricing(null);
       return;
     }
-    api.formulas.pricing(formulaId, contribution).then(setPricing);
-  }, [formulaId, contribution]);
+    api.formulas.pricing(formulaId, contribution, icd).then(setPricing);
+  }, [formulaId, contribution, icd]);
 
   useEffect(() => {
     const next = new URLSearchParams();
@@ -62,6 +66,10 @@ export function Calculate() {
   }, [productId, colorId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const breakdown = pricing?.breakdown;
+
+  const icdCostSharePct = pricing?.icdPricing
+    ? Math.min(100, Math.max(0, (Number(pricing.icdPricing.costPerSet) / Number(pricing.icdPricing.sellingPricePerSet)) * 100))
+    : 0;
 
   const donutData = breakdown
     ? [
@@ -76,7 +84,7 @@ export function Calculate() {
     setAdding(true);
     setMessage(null);
     try {
-      await api.calculations.create({ formulaId, contributionPct: contribution });
+      await api.calculations.create({ formulaId, contributionPct: contribution, icdPct: icd });
       setMessage("Agregado a la Lista de Costos.");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Error al agregar.");
@@ -244,6 +252,61 @@ export function Calculate() {
               </div>
             </div>
           </div>
+
+          {pricing?.icdPricing && (
+            <div className="card p-5">
+              <div className="panel-head">Precio de venta ICD (venta intercompany — Sea Stores)</div>
+              <div className="flex items-end gap-3">
+                <div className="text-4xl font-semibold text-navy leading-none">{pct(icd)}</div>
+                <div className="text-sm text-gray-dark pb-0.5">markup ICD sobre costo</div>
+              </div>
+              <div className="flex h-3 rounded-full overflow-hidden mt-4 mb-2">
+                <div className="bg-navy" style={{ width: `${icdCostSharePct}%` }} />
+                <div className="bg-sky" style={{ width: `${100 - icdCostSharePct}%` }} />
+              </div>
+              <div className="flex gap-4 text-xs text-gray-dark mb-5">
+                <span className="flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-full bg-navy inline-block" /> Costo
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="w-2.5 h-2.5 rounded-full bg-sky inline-block" /> Markup ICD
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-4 mb-5">
+                <div>
+                  <div className="text-xs text-gray-dark uppercase font-semibold">Precio ICD / conjunto</div>
+                  <div className="text-2xl font-semibold text-navy mt-1">{money(pricing.icdPricing.sellingPricePerSet)}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-gray-dark uppercase font-semibold">Precio ICD / L</div>
+                  <div className="text-2xl font-semibold text-navy mt-1">
+                    {pricing.icdPricing.sellingPricePerLiter ? money(pricing.icdPricing.sellingPricePerLiter) : "—"}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-4">
+                <input
+                  type="range"
+                  aria-label="ICD (%)"
+                  min={0}
+                  max={0.6}
+                  step={0.01}
+                  value={icd}
+                  onChange={(e) => setIcd(e.target.value)}
+                  className="flex-1 accent-navy"
+                />
+                <input
+                  className="input w-24 text-center"
+                  aria-label="ICD (%) valor"
+                  value={pct(icd)}
+                  onChange={(e) => {
+                    const n = parseFloat(e.target.value.replace("%", "").replace(",", "."));
+                    if (!Number.isNaN(n)) setIcd((n / 100).toFixed(4));
+                  }}
+                />
+              </div>
+            </div>
+          )}
 
           <div className="card p-5">
             <div className="panel-head">Base</div>

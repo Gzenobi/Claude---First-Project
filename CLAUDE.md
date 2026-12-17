@@ -130,6 +130,16 @@ Reglas ya confirmadas, válidas para toda fusión futura de variantes equivalent
 - El flujo de cálculo busca por **Producto (marca)** y **Color**, nunca por base. La base a usar surge de la fórmula (Base→Parte B vía el maestro de costos), no se elige a mano.
 - Por diseño, `Product.name`/`Product.code` se crean siempre desde el campo de marca del archivo de fórmula (`Linhas:`), nunca desde el código de una base — verificado en `server/src/services/ImportService.ts` (`importOneFormula`). La lista de Productos nunca debería mostrar una base como si fuera una marca; si eso aparece, es un dato de origen mal cargado a corregir puntualmente, no un problema de arquitectura.
 
+## Precio de venta ICD — venta intercompany Sea Stores (2026-12-17)
+
+Pedido explícito del usuario: además del precio sugerido por **Contribución** (margen: Precio = Costo / (1 - %), ya existente), agregar un segundo precio de venta para la venta intercompany a **Sea Stores**, llamado **ICD** en toda la UI/export. A diferencia de la Contribución, el ICD es **markup, no margen**: Precio ICD = Costo × (1 + %), default **15%**, editable por cálculo (no hay plan de reemplazar la Contribución, conviven los dos precios en paralelo).
+
+- `server/src/services/PricingService.ts`: `calculateIcdPrice`/`icdPriceFromCost`, deliberadamente separadas de `calculateSellingPrice`/`priceFromCost` (markup vs. margen dan resultados distintos con el mismo %, igual razón por la que el archivo ya evitaba mezclar ambas fórmulas).
+- `Setting.defaultIcdPct` (default 0.15) y `Calculation.icdPct`/`icdSellingPricePerLiter`/`icdSellingPricePerSet` — migración `20261217202303_add_icd_pricing` (con backfill de filas previas al 15% default, por si alguna vez corre contra una base con `Calculation` no vacía).
+- UI: card dedicada en Calcular Color ("Precio de venta ICD — venta intercompany Sea Stores": % grande, barra Costo/Markup, precio por litro y por conjunto, slider editable) junto a — no en reemplazo de — el panel de Contribución existente. Mismo botón "+ Agregar a Lista" guarda ambos precios en el mismo registro, sin un botón separado.
+- Lista de Costos: 3 columnas nuevas (ICD %, Precio ICD/L, Precio ICD/Conjunto) con edición inline igual que Contribución (`PUT /calculations/:id/icd`). Export Excel/CSV también las incluye.
+- Configuración: campo "ICD por defecto (%)" al lado de "Contribución por defecto (%)".
+
 ## Bóveda de Obsidian en `docs/` (2026-11-30)
 
 - `docs/` es una bóveda de Obsidian versionada en el repo: el usuario la abre en Obsidian en su computadora ("Abrir carpeta como bóveda" → `docs`) y la actualiza con `git pull`.
