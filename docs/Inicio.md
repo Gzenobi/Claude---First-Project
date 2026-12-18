@@ -10,6 +10,9 @@ App para calcular el costo de pinturas buscando por **marca + color**.
 ## Pendientes
 ![[Pendientes.base#Tablero]]
 
+## Operación
+- [[Checklist deploy y backups]] — antes y después de cada deploy, backups y qué hacer si algo se cae
+
 ## Decisiones
 - **Infraestructura:** [[Base de datos en Supabase]] · [[RLS en Supabase]]
 - **Importación y exportación:** [[Importación de fórmulas y costos]] · [[Planilla Excel de Lista de Costos]]
