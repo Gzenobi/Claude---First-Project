@@ -18,6 +18,7 @@ export function Calculate() {
   const [formulaId, setFormulaId] = useState<string | null>(null);
   const [contribution, setContribution] = useState("0.50");
   const [icd, setIcd] = useState("0.15");
+  const [priceMode, setPriceMode] = useState<"contribution" | "icd">("contribution");
   const [pricing, setPricing] = useState<PricingResponse | null>(null);
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -69,6 +70,10 @@ export function Calculate() {
 
   const icdCostSharePct = pricing?.icdPricing
     ? Math.min(100, Math.max(0, (Number(pricing.icdPricing.costPerSet) / Number(pricing.icdPricing.sellingPricePerSet)) * 100))
+    : 0;
+
+  const contributionCostSharePct = pricing?.pricing
+    ? Math.min(100, Math.max(0, (Number(pricing.pricing.costPerSet) / Number(pricing.pricing.sellingPricePerSet)) * 100))
     : 0;
 
   const donutData = breakdown
@@ -197,63 +202,132 @@ export function Calculate() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="card p-5">
-              <div className="panel-head">Composición del costo</div>
-              {donutData.length > 0 ? (
-                <ResponsiveContainer width="100%" height={220}>
-                  <PieChart>
-                    <Pie data={donutData} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={2}>
-                      {donutData.map((_, i) => (
-                        <Cell key={i} fill={DONUT_COLORS[i % DONUT_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip formatter={(v: number) => `${money(v)}`} />
-                  </PieChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="text-sm text-gray-dark">Sin datos suficientes.</div>
-              )}
-              <div className="flex flex-wrap gap-3 mt-2 text-xs">
-                {donutData.map((d, i) => (
-                  <span key={d.name} className="flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ background: DONUT_COLORS[i % DONUT_COLORS.length] }} />
-                    {d.name}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="card p-5 text-sm">
-              <div className="panel-head">Resumen</div>
-              <div className="grid grid-cols-2 gap-3 mb-4">
-                <div className="rounded-xl bg-sky/10 p-3">
-                  <div className="text-xs text-gray-dark uppercase font-semibold">Costo / L</div>
-                  <div className="text-2xl font-semibold text-navy mt-1">{breakdown.costPerLiter ? `${money(breakdown.costPerLiter)}` : "—"}</div>
-                </div>
-                <div className="rounded-xl bg-sky/10 p-3">
-                  <div className="text-xs text-gray-dark uppercase font-semibold">Precio sugerido / L</div>
-                  <div className="text-2xl font-semibold text-navy mt-1">
-                    {pricing?.pricing ? `${money(pricing.pricing.sellingPricePerLiter)}` : "—"}
-                  </div>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Row label="Costo Parte A (Base + Concentrados)" value={`${money(Number(breakdown.baseCost) + Number(breakdown.concentrateCost))}`} />
-                {breakdown.productKind === "TWO_K" && <Row label="Costo Parte B" value={`${money(breakdown.partBCost)}`} />}
-                <Row label="Costo Total / conjunto" value={`${money(breakdown.totalCostPerSet)}`} bold />
-                {pricing?.pricing && (
-                  <>
-                    <hr className="my-2 border-(--border-subtle)" />
-                    <Row label="Precio sugerido / conjunto" value={`${money(pricing.pricing.sellingPricePerSet)}`} bold />
-                    <Row label="Contribución" value={pct(pricing.pricing.contributionPct)} />
-                  </>
-                )}
-              </div>
-            </div>
+          <div className="inline-flex rounded-lg border border-(--border-subtle) p-1 bg-(--bg-surface)" role="group" aria-label="Qué precio mostrar">
+            <button
+              className={`px-4 py-1.5 text-sm rounded-md font-medium ${priceMode === "contribution" ? "bg-navy text-white" : "text-gray-dark"}`}
+              aria-pressed={priceMode === "contribution"}
+              onClick={() => setPriceMode("contribution")}
+            >
+              Solo Contribución
+            </button>
+            <button
+              className={`px-4 py-1.5 text-sm rounded-md font-medium ${priceMode === "icd" ? "bg-navy text-white" : "text-gray-dark"}`}
+              aria-pressed={priceMode === "icd"}
+              onClick={() => setPriceMode("icd")}
+            >
+              Solo precio ICD
+            </button>
           </div>
 
-          {pricing?.icdPricing && (
+          {priceMode === "contribution" && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="card p-5">
+                <div className="panel-head">Composición del costo</div>
+                {donutData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={220}>
+                    <PieChart>
+                      <Pie data={donutData} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={2}>
+                        {donutData.map((_, i) => (
+                          <Cell key={i} fill={DONUT_COLORS[i % DONUT_COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(v: number) => `${money(v)}`} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="text-sm text-gray-dark">Sin datos suficientes.</div>
+                )}
+                <div className="flex flex-wrap gap-3 mt-2 text-xs">
+                  {donutData.map((d, i) => (
+                    <span key={d.name} className="flex items-center gap-1">
+                      <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ background: DONUT_COLORS[i % DONUT_COLORS.length] }} />
+                      {d.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {pricing?.pricing && (
+                <div className="card p-5">
+                  <div className="panel-head">Precio de venta — Contribución</div>
+                  <div className="flex items-end justify-between gap-3">
+                    <div className="flex items-end gap-3">
+                      <div className="text-4xl font-semibold text-navy leading-none">{pct(contribution)}</div>
+                      <div className="text-sm text-gray-dark pb-0.5">contribución marginal</div>
+                    </div>
+                    <input
+                      className="input w-20 text-center"
+                      aria-label="Contribución (%) valor"
+                      value={pct(contribution)}
+                      onChange={(e) => {
+                        const n = parseFloat(e.target.value.replace("%", "").replace(",", "."));
+                        if (!Number.isNaN(n)) setContribution((n / 100).toFixed(4));
+                      }}
+                    />
+                  </div>
+
+                  {/* Mismo patrón de handle-sobre-la-barra que la card de ICD. */}
+                  <div className="relative h-7 flex items-center mt-4 mb-2">
+                    <div className="absolute inset-x-0 h-3 rounded-full overflow-hidden flex pointer-events-none">
+                      <div className="bg-navy" style={{ width: `${contributionCostSharePct}%` }} />
+                      <div className="bg-sky" style={{ width: `${100 - contributionCostSharePct}%` }} />
+                    </div>
+                    <input
+                      type="range"
+                      aria-label="Contribución"
+                      min={0.1}
+                      max={0.85}
+                      step={0.01}
+                      value={contribution}
+                      onChange={(e) => setContribution(e.target.value)}
+                      className="relative w-full h-7 m-0 appearance-none bg-transparent cursor-grab active:cursor-grabbing
+                        [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-runnable-track]:h-7
+                        [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-8
+                        [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-(--bg-surface)
+                        [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-navy [&::-webkit-slider-thumb]:shadow-md
+                        [&::-moz-range-track]:bg-transparent [&::-moz-range-track]:h-7
+                        [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:h-8
+                        [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-(--bg-surface)
+                        [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-navy [&::-moz-range-thumb]:shadow-md"
+                    />
+                  </div>
+                  <div className="flex gap-4 text-xs text-gray-dark mb-5">
+                    <span className="flex items-center gap-1">
+                      <span className="w-2.5 h-2.5 rounded-full bg-navy inline-block" /> Costo
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <span className="w-2.5 h-2.5 rounded-full bg-sky inline-block" /> Margen
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 mb-5">
+                    <div>
+                      <div className="text-xs text-gray-dark uppercase font-semibold">Precio de venta envase</div>
+                      <div className="text-2xl font-semibold text-navy mt-1">{money(pricing.pricing.sellingPricePerSet)}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-gray-dark uppercase font-semibold">Precio de venta por litro</div>
+                      <div className="text-2xl font-semibold text-sky mt-1">{money(pricing.pricing.sellingPricePerLiter)}</div>
+                    </div>
+                  </div>
+                  <div className="space-y-2 text-sm mb-5">
+                    <Row label="Costo Parte A (Base + Concentrados)" value={`${money(Number(breakdown.baseCost) + Number(breakdown.concentrateCost))}`} />
+                    {breakdown.productKind === "TWO_K" && <Row label="Costo Parte B" value={`${money(breakdown.partBCost)}`} />}
+                    <Row label="Costo Total / conjunto" value={`${money(breakdown.totalCostPerSet)}`} bold />
+                  </div>
+                  <button className="btn-primary w-full" disabled={adding || breakdown.isIncomplete} onClick={addToList}>
+                    {adding ? "Agregando..." : "Agregar a la cotización"}
+                  </button>
+                  {message && (
+                    <p role="status" className="text-sm text-gray-dark mt-2">
+                      {message}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {priceMode === "icd" && pricing?.icdPricing && (
             <div className="card p-5">
               <div className="panel-head">Precio de venta ICD (venta intercompany — Sea Stores)</div>
               <div className="flex items-end justify-between gap-3">
@@ -345,29 +419,10 @@ export function Calculate() {
             </div>
           )}
 
+          {priceMode === "contribution" && (
           <div className="card p-5">
             <div className="panel-head">Simulador de contribución</div>
-            <div className="flex items-center gap-4">
-              <input
-                type="range"
-                aria-label="Contribución"
-                min={0.1}
-                max={0.85}
-                step={0.01}
-                value={contribution}
-                onChange={(e) => setContribution(e.target.value)}
-                className="flex-1 accent-navy"
-              />
-              <input
-                className="input w-24 text-center"
-                aria-label="Contribución (%)"
-                value={pct(contribution)}
-                onChange={(e) => {
-                  const n = parseFloat(e.target.value.replace("%", "").replace(",", "."));
-                  if (!Number.isNaN(n)) setContribution((n / 100).toFixed(4));
-                }}
-              />
-            </div>
+            <p className="text-xs text-gray-dark mb-1">Comparación de precio y ganancia a distintos niveles de contribución (el % activo se ajusta arriba, en la barra).</p>
             {pricing && pricing.scenarios.length > 0 && (
               <table className="w-full text-sm mt-4">
                 <thead>
@@ -392,15 +447,7 @@ export function Calculate() {
               </table>
             )}
           </div>
-
-          <div className="flex items-center gap-3">
-            <button className="btn-primary" disabled={adding || breakdown.isIncomplete} onClick={addToList}>
-              {adding ? "Agregando..." : "+ Agregar a Lista"}
-            </button>
-            <span role="status" className="text-sm text-gray-dark">
-              {message}
-            </span>
-          </div>
+          )}
         </>
       )}
     </div>
