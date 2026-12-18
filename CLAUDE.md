@@ -92,6 +92,7 @@ Copiadas en `.claude/skills/` **sin sus hooks** (no se activan solas). Para actu
 - **Canvas Design** (`anthropics/skills`): a pedido con `/canvas-design`.
 - **Hallmark** (`nutlope/hallmark`; actualizar con `npx skills add nutlope/hallmark -g --agent claude-code` y copiar `~/.claude/skills/hallmark/`): solo para diseños nuevos o cuando el usuario la nombra — **no** aplicarla por iniciativa propia sobre la UI existente (Taller Claro).
 - **Emil Kowalski** (`emilkowalski/skills`, 21 skills, `ask-emil` como router): asesoran, pero no reemplazan decisiones tomadas — "Vidrio" + `client/src/lib/spring.ts` siguen siendo la base de las interacciones.
+- **Project Blueprint** (`ZeeMaicee/project-blueprint`, 2026-12-18): solo a pedido. Para proyectos nuevos; en esta app **no** correr su scaffold completo sobre `docs/` (choca con la bóveda) — usar solo piezas puntuales (checklist de deploy/backups, DRP). En su discovery, responder no a instalar `ui-ux-pro-max`.
 - **No copiar al repo skills que ya provee un plugin sincronizado de la cuenta** (2026-12-12): se borraron 30 duplicadas (paquete de video `hyperframes*`, `figma`, `frontend-design`, `find-skills`, `ui-ux-pro-max`) porque aparecían dos veces y truncaban el listado de skills.
 
 ## Pendiente sin resolver

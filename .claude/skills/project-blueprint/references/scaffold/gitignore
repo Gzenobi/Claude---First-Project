@@ -1,0 +1,22 @@
+# Secrets — never commit real values
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencies and builds
+node_modules/
+dist/
+build/
+coverage/
+.next/
+out/
+
+# Logs and OS files
+*.log
+.DS_Store
+
+# Local tooling
+.idea/
+.vscode/
