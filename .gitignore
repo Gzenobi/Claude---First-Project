@@ -19,3 +19,6 @@ graphify-out/cache/hook_sessions/
 docs/.obsidian/workspace*.json
 docs/.obsidian/cache
 docs/.trash/
+
+# Superpowers: specs, planes y archivos de trabajo locales de las skills
+.superpowers/
