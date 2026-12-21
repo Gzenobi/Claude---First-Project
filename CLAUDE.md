@@ -84,7 +84,7 @@ Pedido explícito del usuario: además del precio sugerido por **Contribución**
 - Pendientes que surjan en la conversación (preguntas sin responder, tareas a futuro) → nota en `docs/Pendientes/`. Cuando se resuelven, pasar a `estado: Hecho` en vez de borrar la nota.
 - Los archivos locales de Obsidian (`docs/.obsidian/workspace*.json`, caché, `.trash/`) están en `.gitignore`.
 
-## Skills copiadas de terceros (2026-12-02 / 2026-12-06)
+## Skills copiadas de terceros (desde 2026-12-02)
 
 Copiadas en `.claude/skills/` **sin sus hooks** (no se activan solas). Para actualizar cualquiera: volver a copiar desde el repo oficial, leyendo el `SKILL.md` antes.
 
@@ -93,6 +93,7 @@ Copiadas en `.claude/skills/` **sin sus hooks** (no se activan solas). Para actu
 - **Hallmark** (`nutlope/hallmark`; actualizar con `npx skills add nutlope/hallmark -g --agent claude-code` y copiar `~/.claude/skills/hallmark/`): solo para diseños nuevos o cuando el usuario la nombra — **no** aplicarla por iniciativa propia sobre la UI existente (Taller Claro).
 - **Emil Kowalski** (`emilkowalski/skills`, 21 skills, `ask-emil` como router): asesoran, pero no reemplazan decisiones tomadas — "Vidrio" + `client/src/lib/spring.ts` siguen siendo la base de las interacciones.
 - **Project Blueprint** (`ZeeMaicee/project-blueprint`, 2026-12-18): solo a pedido. Para proyectos nuevos; en esta app **no** correr su scaffold completo sobre `docs/` (choca con la bóveda) — usar solo piezas puntuales (checklist de deploy/backups, DRP). En su discovery, responder no a instalar `ui-ux-pro-max`.
+- **Superpowers** (`obra/superpowers` v7.1.0, 14 skills, 2026-12-21): **solo a pedido** (`/brainstorming`, `/writing-plans`, `/systematic-debugging`, `/test-driven-development`, etc., o si el usuario nombra Superpowers), aunque sus descripciones digan "MUST use". No se copió `using-superpowers` (obliga a usarlas en toda conversación). Las referencias `superpowers:<nombre>` apuntan a la skill local `<nombre>`. Las reglas de este archivo mandan: nada de push/PR/merge sin confirmación, y specs y planes van a `.superpowers/` (ignorada por git), **no** a `docs/superpowers/` (es la bóveda).
 - **No copiar al repo skills que ya provee un plugin sincronizado de la cuenta** (2026-12-12): se borraron 30 duplicadas (paquete de video `hyperframes*`, `figma`, `frontend-design`, `find-skills`, `ui-ux-pro-max`) porque aparecían dos veces y truncaban el listado de skills.
 
 ## Pendiente sin resolver
