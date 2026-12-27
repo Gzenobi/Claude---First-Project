@@ -22,3 +22,6 @@ docs/.trash/
 
 # Superpowers: specs, planes y archivos de trabajo locales de las skills
 .superpowers/
+
+# EGM: borradores e informes locales del plugin
+.egm/
